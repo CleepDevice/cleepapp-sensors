@@ -13,6 +13,9 @@ from cleep.libs.tests.common import get_log_level
 
 from backend.sensor import Sensor
 from backend.sensors import Sensors
+from backend.sensorscontactcloseevent import SensorsContactCloseEvent
+from backend.sensorscontactopenevent import SensorsContactOpenEvent
+from backend.sensorscontactupdateevent import SensorsContactUpdateEvent
 from backend.sensorsdht22updateevent import SensorsDht22UpdateEvent
 from backend.sensorshumidityupdateevent import SensorsHumidityUpdateEvent
 from backend.sensorsmotionoffevent import SensorsMotionOffEvent
@@ -1089,6 +1092,51 @@ class TestsSensorsMotionOffEvent(unittest.TestCase):
         )
         self.assertIsNone(
             self.event.get_chart_values({"sensor": "hall", "lastupdate": 1, "duration": 12, "chartable": False})
+        )
+
+
+class TestsSensorsContactUpdateEvent(unittest.TestCase):
+
+    def setUp(self):
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
+        self.session = session.TestSession(self)
+        self.event = self.session.setup_event(SensorsContactUpdateEvent)
+
+    def test_event_params(self):
+        self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "open"])
+        self.assertTrue(self.event.EVENT_CHARTABLE)
+        self.assertCountEqual(self.event.EVENT_CHART_PARAMS, ["open"])
+        self.assertEqual(
+            self.event.get_chart_values({"sensor": "porte", "lastupdate": 1, "open": True}),
+            [{"field": "open", "value": True}],
+        )
+
+
+class TestsSensorsContactOpenEvent(unittest.TestCase):
+
+    def setUp(self):
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
+        self.session = session.TestSession(self)
+        self.event = self.session.setup_event(SensorsContactOpenEvent)
+
+    def test_event_params(self):
+        self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "chartable"])
+        self.assertTrue(self.event.EVENT_CHARTABLE)
+        self.assertIsNone(self.event.get_chart_values({"sensor": "porte", "lastupdate": 1, "chartable": False}))
+
+
+class TestsSensorsContactCloseEvent(unittest.TestCase):
+
+    def setUp(self):
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
+        self.session = session.TestSession(self)
+        self.event = self.session.setup_event(SensorsContactCloseEvent)
+
+    def test_event_params(self):
+        self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "duration", "chartable"])
+        self.assertTrue(self.event.EVENT_CHARTABLE)
+        self.assertIsNone(
+            self.event.get_chart_values({"sensor": "porte", "lastupdate": 1, "duration": 12, "chartable": False})
         )
 
 

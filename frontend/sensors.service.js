@@ -18,6 +18,9 @@ function($q, $rootScope, rpcService, cleepService) {
                     devices[uuid].__widget.mdcolors = '{background:"default-accent-400"}';
                 }
             }
+            if (devices[uuid].type === 'contact' && devices[uuid].open) {
+                devices[uuid].__widget.mdcolors = '{background:"default-accent-400"}';
+            }
         }
 
         return devices;
@@ -73,6 +76,35 @@ function($q, $rootScope, rpcService, cleepService) {
             if (cleepService.devices[i].uuid === uuid) {
                 cleepService.devices[i].lastupdate = params.lastupdate;
                 cleepService.devices[i].on = false;
+                cleepService.devices[i].lastduration = params.duration;
+                cleepService.devices[i].__widget.mdcolors = '{background:"default-primary-300"}';
+                break;
+            }
+        }
+    });
+
+    /**
+     * Catch contact open event
+     */
+    $rootScope.$on('sensors.contact.open', function(event, uuid, params) {
+        for (var i=0; i<cleepService.devices.length; i++) {
+            if (cleepService.devices[i].uuid === uuid) {
+                cleepService.devices[i].lastupdate = params.lastupdate;
+                cleepService.devices[i].open = true;
+                cleepService.devices[i].__widget.mdcolors = '{background:"default-accent-400"}';
+                break;
+            }
+        }
+    });
+
+    /**
+     * Catch contact close event
+     */
+    $rootScope.$on('sensors.contact.close', function(event, uuid, params) {
+        for (var i=0; i<cleepService.devices.length; i++) {
+            if (cleepService.devices[i].uuid === uuid) {
+                cleepService.devices[i].lastupdate = params.lastupdate;
+                cleepService.devices[i].open = false;
                 cleepService.devices[i].lastduration = params.duration;
                 cleepService.devices[i].__widget.mdcolors = '{background:"default-primary-300"}';
                 break;

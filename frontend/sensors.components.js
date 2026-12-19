@@ -15,6 +15,10 @@ angular
             ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.DHT22"
             cl-src="images/dht22.png" cl-height="240px"
         ></cl-app-img>
+        <cl-app-img
+            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.MAGNETIC"
+            cl-src="images/opening_contact.png" cl-height="240px"
+        ></cl-app-img>
     </config-basic>
     `,
     bindings: {

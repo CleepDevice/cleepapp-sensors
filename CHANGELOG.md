@@ -37,6 +37,7 @@
 - Use simpler labels in the sensors configuration list
 - Label scanned 1-Wire devices as DS18B20
 - Allow changing a sensor GPIO or DS18B20 device while keeping the same device and chart history
+- Add magnetic door and window contacts as opening sensors, with OPEN/CLOSED state, chart history and dedicated events
 
 ### Fixed
 

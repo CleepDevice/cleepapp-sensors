@@ -35,6 +35,12 @@
         cl-note="<b>DS18B20 installation</b><ol><li>Connect the <b>black</b> cable from the sensor <b>GND</b> pin to a Raspberry Pi <b>GND</b> pin.</li><li>Connect the <b>red</b> cable from the sensor power pin to a Raspberry Pi <b>3.3V</b> pin.</li><li>Connect the <b>yellow</b> cable from the sensor <b>GPIO</b> pin to Raspberry Pi <b>GPIO4</b>.</li><li>Place a <b>4.7 kΩ</b> resistor between the yellow data cable and the red 3.3V cable, as shown on the diagram.</li><li>If the onewire driver is not installed, install it below, then reboot the Raspberry Pi.</li><li>Scan the onewire bus and select the detected device.</li></ol>Several DS18B20 sensors can share the same GPIO4 bus and the same pull-up resistor. GPIO4 is reserved for 1-Wire protocol. To install several sensors, connect all GND wires together to a Raspberry Pi GND pin, all power wires together to the same 3.3V pin, and all data wires together to GPIO4. Use a single 4.7 kΩ resistor for the whole bus. Then scan the bus and add each detected sensor."
     ></config-note>
     <config-note
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.MAGNETIC"
+        cl-type="note"
+        cl-icon="information-outline"
+        cl-note="<b>Opening sensor wiring</b><ol><li>Screw the <b>contact</b> on the door or window frame, and the <b>magnet</b> on the moving part, so they face each other when closed.</li><li>Connect the <b>black</b> cable from the contact to a <b>black GND</b> pin on the board below.</li><li>Connect the <b>yellow</b> cable from the contact to a free GPIO pin on the board below.</li><li>Select that same GPIO pin on the board.</li></ol>This sensor has no power cable. If the widget shows OPEN while the door or window is closed, enable inverted state after choosing the pin."
+    ></config-note>
+    <config-note
         ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.DHT22"
         cl-type="note"
         cl-icon="information-outline"
@@ -53,6 +59,12 @@
         ng-if="$ctrl.type && $ctrl.type.type === $ctrl.TYPES.MOTION"
         cl-title="State is inverted ?"
         cl-subtitle="Enable this if the sensor stays ON while nothing moves"
+        cl-model="$ctrl.inverted"
+    ></config-switch>
+    <config-switch
+        ng-if="$ctrl.type && $ctrl.type.type === $ctrl.TYPES.CONTACT"
+        cl-title="State is inverted ?"
+        cl-subtitle="Enable this if the sensor shows OPEN while the door or window is closed"
         cl-model="$ctrl.inverted"
     ></config-switch>
 

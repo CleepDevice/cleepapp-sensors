@@ -1,6 +1,6 @@
 # Sensors
 
-Read temperature, humidity, and motion from sensors wired to a Raspberry Pi.
+Read temperature, humidity, motion and opening contacts from sensors wired to a Raspberry Pi.
 
 Requires Cleep ≥ 0.2.1 (`update` with InstallManifest). Depends on the **gpios** application.
 
@@ -9,9 +9,10 @@ Requires Cleep ≥ 0.2.1 (`update` with InstallManifest). Depends on the **gpios
 - DS18B20 temperature sensors on the 1-Wire bus (onewire driver)
 - DHT22 temperature + humidity sensors (one Cleep device and one dashboard widget)
 - Generic PIR / motion inputs
+- Magnetic door and window contacts
 - Dashboard widgets with last value and history chart
-- Events: `sensors.temperature.update`, `sensors.dht22.update`, `sensors.humidity.update`, `sensors.motion.update`, `sensors.motion.on`, `sensors.motion.off`
-- Sensors events are chartable by default. A DHT22 also emits temperature and humidity updates for subscribers, without a second charts series. Motion history uses `sensors.motion.update`.
+- Events: `sensors.temperature.update`, `sensors.dht22.update`, `sensors.humidity.update`, `sensors.motion.update`, `sensors.motion.on`, `sensors.motion.off`, `sensors.contact.update`, `sensors.contact.open`, `sensors.contact.close`
+- Sensors events are chartable by default. A DHT22 also emits temperature and humidity updates for subscribers, without a second charts series. Motion history uses `sensors.motion.update`. Contact history uses `sensors.contact.update`.
 - Temperature display and offset are Celsius until Parameters exposes a metric choice
 
 ## Hardware
@@ -19,6 +20,7 @@ Requires Cleep ≥ 0.2.1 (`update` with InstallManifest). Depends on the **gpios
 - **DS18B20**: install the onewire driver from the sensor form, then scan the bus. GPIO4 is reserved for 1-Wire.
 - **DHT22**: one data GPIO, reserved so gpios does not watch it. The app reads temperature and humidity in Python from the physical pin number and stores both values on a single device. The reservation is released when the sensor is deleted.
 - **Motion**: one input GPIO, optional inverted state.
+- **Opening contact**: one input GPIO between the contact and GND, optional inverted state. The magnet has no cable.
 
 ## Commands
 

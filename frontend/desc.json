@@ -51,6 +51,23 @@
                 }
             ]
         },
+        "contact": {
+            "header": {
+                "icon": "door"
+            },
+            "content": "<div layout=\"column\" layout-align=\"center center\"><span class=\"md-display-1\">{{ device.open ? 'OPEN' : 'CLOSED' }}</span><span class=\"md-caption\">{{ device.lastupdate | hrDatetime:true }}</span></div>",
+            "footer": [
+                {
+                    "type": "chart",
+                    "options": {
+                        "type": "line",
+                        "fields": ["timestamp", "open"],
+                        "color": "#24A222",
+                        "label": "Open"
+                    }
+                }
+            ]
+        },
         "dht22": {
             "header": {
                 "icon": "thermometer"

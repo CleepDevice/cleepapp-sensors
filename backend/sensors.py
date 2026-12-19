@@ -6,6 +6,7 @@ import copy
 from cleep.core import CleepModule
 from cleep.exception import CommandError, InvalidParameter, MissingParameter
 
+from .sensor_contact_magnetic import SensorContactMagnetic
 from .sensordht22 import SensorDht22
 from .sensormotiongeneric import SensorMotionGeneric
 from .sensoronewire import SensorOnewire
@@ -19,6 +20,7 @@ class Sensors(CleepModule):
      - temperature (DS18B20)
      - motion
      - DHT22
+     - magnetic contact
      - ...
     """
 
@@ -26,13 +28,13 @@ class Sensors(CleepModule):
     MODULE_VERSION = "2.0.0"
     MODULE_CATEGORY = "APPLICATION"
     MODULE_DEPS = ["gpios"]
-    MODULE_DESCRIPTION = "Read temperature, humidity and motion sensors"
+    MODULE_DESCRIPTION = "Read temperature, humidity, motion and opening sensors"
     MODULE_LONGDESCRIPTION = (
-        "Follow environment temperature and humidity, and detect motion around the device.<br>"
-        "Supported sensors: DS18B20 (1-Wire), DHT22, and generic PIR / motion inputs.<br>"
+        "Follow environment temperature and humidity, detect motion, and watch door or window contacts.<br>"
+        "Supported sensors: DS18B20 (1-Wire), DHT22, generic PIR / motion inputs, and magnetic contacts.<br>"
         "Depends on the <b>gpios</b> application."
     )
-    MODULE_TAGS = ["sensors", "temperature", "motion", "humidity", "onewire", "1wire"]
+    MODULE_TAGS = ["sensors", "temperature", "motion", "humidity", "contact", "onewire", "1wire"]
     MODULE_URLINFO = "https://github.com/CleepDevice/cleepapp-sensors"
     MODULE_URLHELP = "https://github.com/CleepDevice/cleepapp-sensors/wiki"
     MODULE_URLBUGS = "https://github.com/CleepDevice/cleepapp-sensors/issues"
@@ -61,6 +63,7 @@ class Sensors(CleepModule):
 
         # addons
         self._register_addon(SensorMotionGeneric(self))
+        self._register_addon(SensorContactMagnetic(self))
         self._register_addon(SensorOnewire(self))
         self._register_addon(SensorDht22(self))
 
@@ -674,11 +677,11 @@ class Sensors(CleepModule):
         """
         Hide the internal GPIO device name from errors shown to the user.
 
-        Sensors names GPIO devices as "<sensor name>_motion" or "<sensor name>_dht22".
+        Sensors names GPIO devices as "<sensor name>_motion", "<sensor name>_dht22" or "<sensor name>_contact".
         """
         if not message or not sensor_name:
             return message
-        for suffix in ("_motion", "_dht22"):
+        for suffix in ("_motion", "_dht22", "_contact"):
             message = message.replace(f'"{sensor_name}{suffix}"', f'"{sensor_name}"')
         return message
 

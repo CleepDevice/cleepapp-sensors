@@ -24,11 +24,13 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
         self.TYPES = {
             MULTI: 'multi',
             MOTION: 'motion',
+            CONTACT: 'contact',
             TEMPERATURE: 'temperature',
             DHT22: 'dht22',
         };
         self.SUBTYPES = {
             GENERIC: 'generic',
+            MAGNETIC: 'magnetic',
             ONEWIRE: 'onewire',
             DHT22: 'dht22',
         };
@@ -137,7 +139,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
 
         self.getSensorData = function(update) {
             var data = {};
-            if (self.type.type === self.TYPES.MOTION) {
+            if (self.type.type === self.TYPES.MOTION || self.type.type === self.TYPES.CONTACT) {
                 data = {
                     name: self.name,
                     gpio: self.selectedGpios[0].gpio,
@@ -196,7 +198,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                 self.interval = device.interval;
                 self.offset = device.offset;
                 self.offsetUnit = 'celsius';
-            } else if (self.type.type === self.TYPES.MOTION) {
+            } else if (self.type.type === self.TYPES.MOTION || self.type.type === self.TYPES.CONTACT) {
                 self.selectedGpios = [{gpio:device.gpios[0].gpio, label:'gpio'}];
                 self.inverted = device.inverted;
             } else if (self.type.subtype === self.SUBTYPES.ONEWIRE) {
@@ -278,6 +280,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     var types = [];
                     var typeLabels = {
                         generic: 'Motion sensor',
+                        magnetic: 'Door / window contact',
                         onewire: 'DS18B20 temperature',
                         dht22: 'DHT22 temperature + humidity',
                     };
@@ -359,6 +362,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     subtitle += ' · every ' + (sensor.interval / 60) + ' min';
                     break;
                 case 'motion':
+                case 'contact':
                     break;
             }
 
@@ -380,6 +384,10 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     title += sensor.on ? 'ON' : 'OFF';
                     title += ', last motion ' + (sensor.lastduration || 0) + ' s';
                     break;
+                case 'contact':
+                    title += sensor.open ? 'OPEN' : 'CLOSED';
+                    title += ', last open ' + (sensor.lastduration || 0) + ' s';
+                    break;
             }
 
             title += ' · ' + $filter('hrDatetime')(sensor.lastupdate);
@@ -390,6 +398,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
         self.getSensorIcon = function (sensorType) {
             switch (sensorType) {
                 case 'motion': return 'motion-sensor';
+                case 'contact': return 'door';
                 case 'temperature':
                 case 'dht22': return 'thermometer';
                 default: return 'lightbulb-question';
