@@ -40,6 +40,8 @@
 - Add magnetic door and window contacts as opening sensors, with OPEN/CLOSED state, chart history and dedicated events
 - Add MPU6050 sensors over I2C, with tilt, vibration, shock events and a wiring diagram
 - Explain the two MPU6050 AD0 wirings without showing I2C addresses in the form
+- Add PN5180 NFC readers over SPI, with badge presence, identifier, and a wiring diagram
+- Quote the I2C and SPI driver install titles so selecting a PN5180 no longer raises a JavaScript error
 
 ### Fixed
 

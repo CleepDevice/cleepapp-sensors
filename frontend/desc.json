@@ -68,6 +68,23 @@
                 }
             ]
         },
+        "nfc": {
+            "header": {
+                "icon": "nfc"
+            },
+            "content": "<div layout=\"column\" layout-align=\"center center\"><span class=\"md-display-1\">{{ device.present ? 'PRESENT' : 'AWAY' }}</span><span class=\"md-caption\">{{ device.present && device.uid ? device.uid : '' }}</span><span class=\"md-caption\">{{ device.lastupdate | hrDatetime:true }}</span></div>",
+            "footer": [
+                {
+                    "type": "chart",
+                    "options": {
+                        "type": "line",
+                        "fields": ["timestamp", "present"],
+                        "color": "#24A222",
+                        "label": "Badge"
+                    }
+                }
+            ]
+        },
         "imu": {
             "header": {
                 "icon": "axis-arrow"

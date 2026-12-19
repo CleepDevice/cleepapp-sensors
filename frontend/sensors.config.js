@@ -31,6 +31,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
             MOTION: 'motion',
             CONTACT: 'contact',
             IMU: 'imu',
+            NFC: 'nfc',
             TEMPERATURE: 'temperature',
             DHT22: 'dht22',
         };
@@ -38,6 +39,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
             GENERIC: 'generic',
             MAGNETIC: 'magnetic',
             MPU6050: 'mpu6050',
+            PN5180: 'pn5180',
             ONEWIRE: 'onewire',
             DHT22: 'dht22',
         };
@@ -126,6 +128,11 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     toast.error('Please choose which MPU6050 module to use');
                     return false;
                 }
+            } else if (self.type && self.type.subtype === self.SUBTYPES.PN5180) {
+                if (!self.drivers.spi) {
+                    toast.error('Please install the SPI driver');
+                    return false;
+                }
             } else if (!self.selectedGpios[0] || !self.selectedGpios[0].gpio) {
                 toast.error('Please select a gpio pin');
                 return false;
@@ -150,7 +157,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                 return;
             }
 
-            if (self.type.subtype === self.SUBTYPES.ONEWIRE || self.type.subtype === self.SUBTYPES.MPU6050) {
+            if (self.type.subtype === self.SUBTYPES.ONEWIRE || self.type.subtype === self.SUBTYPES.MPU6050 || self.type.subtype === self.SUBTYPES.PN5180) {
                 self.selectedGpios = [];
                 return;
             }
@@ -187,6 +194,10 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                 data = {
                     name: self.name,
                     address: self.address,
+                };
+            } else if (self.type.subtype === self.SUBTYPES.PN5180) {
+                data = {
+                    name: self.name,
                 };
             }
 
@@ -241,6 +252,8 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
             } else if (self.type.subtype === self.SUBTYPES.MPU6050) {
                 self.selectedGpios = [];
                 self.address = device.address;
+            } else if (self.type.subtype === self.SUBTYPES.PN5180) {
+                self.selectedGpios = [];
             }
         };
 
@@ -311,6 +324,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                         generic: 'Motion sensor',
                         magnetic: 'Door / window contact',
                         mpu6050: 'MPU6050 tilt + vibration',
+                        pn5180: 'PN5180 NFC reader',
                         onewire: 'DS18B20 temperature',
                         dht22: 'DHT22 temperature + humidity',
                     };
@@ -394,6 +408,9 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                 case 'imu':
                     subtitle = Number(sensor.address) === 105 ? 'AD0 connected to 3.3V' : 'AD0 left unconnected';
                     break;
+                case 'nfc':
+                    subtitle = 'SPI reader';
+                    break;
                 case 'motion':
                 case 'contact':
                     break;
@@ -426,6 +443,12 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     title += ' / ' + (sensor.roll == null ? '-' : sensor.roll + '°');
                     title += ', vibration ' + (sensor.vibration == null ? '-' : sensor.vibration);
                     break;
+                case 'nfc':
+                    title += sensor.present ? 'PRESENT' : 'AWAY';
+                    if (sensor.present && sensor.uid) {
+                        title += ' · ' + sensor.uid;
+                    }
+                    break;
             }
 
             title += ' · ' + $filter('hrDatetime')(sensor.lastupdate);
@@ -438,6 +461,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                 case 'motion': return 'motion-sensor';
                 case 'contact': return 'door';
                 case 'imu': return 'axis-arrow';
+                case 'nfc': return 'nfc';
                 case 'temperature':
                 case 'dht22': return 'thermometer';
                 default: return 'lightbulb-question';

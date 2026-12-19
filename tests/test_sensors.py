@@ -23,6 +23,9 @@ from backend.sensorsimuupdateevent import SensorsImuUpdateEvent
 from backend.sensorsmotionoffevent import SensorsMotionOffEvent
 from backend.sensorsmotiononevent import SensorsMotionOnEvent
 from backend.sensorsmotionupdateevent import SensorsMotionUpdateEvent
+from backend.sensorsnfcawayevent import SensorsNfcAwayEvent
+from backend.sensorsnfcdetectedevent import SensorsNfcDetectedEvent
+from backend.sensorsnfcupdateevent import SensorsNfcUpdateEvent
 from backend.sensorstemperatureupdateevent import SensorsTemperatureUpdateEvent
 
 LOG_LEVEL = get_log_level()
@@ -1162,6 +1165,47 @@ class TestsSensorsImuShockEvent(unittest.TestCase):
         self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "magnitude", "chartable"])
         self.assertTrue(self.event.EVENT_CHARTABLE)
         self.assertIsNone(self.event.get_chart_values({"sensor": "boite", "lastupdate": 1, "magnitude": 2.5, "chartable": False}))
+
+
+class TestsSensorsNfcUpdateEvent(unittest.TestCase):
+
+    def setUp(self):
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
+        self.session = session.TestSession(self)
+        self.event = self.session.setup_event(SensorsNfcUpdateEvent)
+
+    def test_event_params(self):
+        self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "present", "uid"])
+        self.assertTrue(self.event.EVENT_CHARTABLE)
+        self.assertCountEqual(self.event.EVENT_CHART_PARAMS, ["present"])
+
+
+class TestsSensorsNfcDetectedEvent(unittest.TestCase):
+
+    def setUp(self):
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
+        self.session = session.TestSession(self)
+        self.event = self.session.setup_event(SensorsNfcDetectedEvent)
+
+    def test_event_params(self):
+        self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "uid", "chartable"])
+        self.assertTrue(self.event.EVENT_CHARTABLE)
+        self.assertIsNone(self.event.get_chart_values({"sensor": "porte", "lastupdate": 1, "uid": "04A1", "chartable": False}))
+
+
+class TestsSensorsNfcAwayEvent(unittest.TestCase):
+
+    def setUp(self):
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
+        self.session = session.TestSession(self)
+        self.event = self.session.setup_event(SensorsNfcAwayEvent)
+
+    def test_event_params(self):
+        self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "uid", "duration", "chartable"])
+        self.assertTrue(self.event.EVENT_CHARTABLE)
+        self.assertIsNone(
+            self.event.get_chart_values({"sensor": "porte", "lastupdate": 1, "uid": "04A1", "duration": 3, "chartable": False})
+        )
 
 
 if __name__ == "__main__":

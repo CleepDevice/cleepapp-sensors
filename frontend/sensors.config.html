@@ -48,7 +48,7 @@
     ></config-note>
     <config-basic
         ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.MPU6050 && !$ctrl.drivers.i2c"
-        cl-title="I2C driver is not installed"
+        cl-title="'I2C driver is not installed'"
     >
         <md-button class="md-raised md-accent" ng-click="$ctrl.gotoDriversPage()">
             <cl-icon cl-icon="plus"></cl-icon>
@@ -59,6 +59,21 @@
         ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.MPU6050 && $ctrl.drivers.i2c"
         cl-title="Which MPU6050" cl-model="$ctrl.address" cl-options="$ctrl.addresses"
     ></config-select>
+    <config-note
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.PN5180"
+        cl-type="note"
+        cl-icon="information-outline"
+        cl-note="<b>PN5180 installation</b><ol><li>Connect <b>+5</b> to a Raspberry Pi <b>5V</b> pin. This powers the antenna.</li><li>Connect <b>+3.3</b> to a Raspberry Pi <b>3.3V</b> pin. Do not connect 5V to the <b>+3.3</b> pin.</li><li>Connect <b>GND</b> to a Raspberry Pi <b>GND</b> pin.</li><li>Connect <b>NSS</b> to <b>CE0</b>, <b>MOSI</b> to <b>MOSI</b>, <b>MISO</b> to <b>MISO</b>, and <b>SCK</b> to <b>SCK</b>.</li><li>Connect <b>RST</b> to <b>GPIO24</b> and <b>BUSY</b> to <b>GPIO25</b>.</li><li>Leave <b>GPIO</b>, <b>IRQ</b>, <b>AUX</b> and <b>REQ</b> unconnected.</li><li>If the SPI driver is not installed, install it below, then reboot the Raspberry Pi.</li></ol>Hold a badge near the antenna to detect it."
+    ></config-note>
+    <config-basic
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.PN5180 && !$ctrl.drivers.spi"
+        cl-title="'SPI driver is not installed'"
+    >
+        <md-button class="md-raised md-accent" ng-click="$ctrl.gotoDriversPage()">
+            <cl-icon cl-icon="plus"></cl-icon>
+            Install driver
+        </md-button>
+    </config-basic>
     <config-note
         ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.DHT22"
         cl-type="note"
@@ -71,7 +86,7 @@
         update-device="$ctrl.updateDevice" types="$ctrl.TYPES" subtypes="$ctrl.SUBTYPES"
     ></config-sensor-onewire>
     <config-gpios-pins
-        ng-if="$ctrl.type && $ctrl.type.subtype !== $ctrl.SUBTYPES.ONEWIRE && $ctrl.type.subtype !== $ctrl.SUBTYPES.MPU6050"
+        ng-if="$ctrl.type && $ctrl.type.subtype !== $ctrl.SUBTYPES.ONEWIRE && $ctrl.type.subtype !== $ctrl.SUBTYPES.MPU6050 && $ctrl.type.subtype !== $ctrl.SUBTYPES.PN5180"
         cl-title="Configure sensor pins" selected-gpios="$ctrl.selectedGpios"
     ></config-gpios-pins>
     <config-switch

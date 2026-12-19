@@ -8,6 +8,7 @@ from cleep.exception import CommandError, InvalidParameter, MissingParameter
 
 from .sensor_contact_magnetic import SensorContactMagnetic
 from .sensor_imu_mpu6050 import SensorImuMpu6050
+from .sensor_nfc_pn5180 import SensorNfcPn5180
 from .sensordht22 import SensorDht22
 from .sensormotiongeneric import SensorMotionGeneric
 from .sensoronewire import SensorOnewire
@@ -23,6 +24,7 @@ class Sensors(CleepModule):
      - DHT22
      - magnetic contact
      - MPU6050
+     - PN5180
      - ...
     """
 
@@ -30,13 +32,13 @@ class Sensors(CleepModule):
     MODULE_VERSION = "2.0.0"
     MODULE_CATEGORY = "APPLICATION"
     MODULE_DEPS = ["gpios"]
-    MODULE_DESCRIPTION = "Read temperature, humidity, motion, opening and IMU sensors"
+    MODULE_DESCRIPTION = "Read temperature, humidity, motion, opening, IMU and NFC sensors"
     MODULE_LONGDESCRIPTION = (
-        "Follow environment temperature and humidity, detect motion, watch door contacts, and read MPU6050 tilt.<br>"
-        "Supported sensors: DS18B20 (1-Wire), DHT22, generic PIR / motion inputs, magnetic contacts, and MPU6050.<br>"
+        "Follow environment temperature and humidity, detect motion, watch door contacts, read MPU6050 tilt, and detect NFC badges.<br>"
+        "Supported sensors: DS18B20 (1-Wire), DHT22, generic PIR / motion inputs, magnetic contacts, MPU6050, and PN5180.<br>"
         "Depends on the <b>gpios</b> application."
     )
-    MODULE_TAGS = ["sensors", "temperature", "motion", "humidity", "contact", "imu", "onewire", "1wire"]
+    MODULE_TAGS = ["sensors", "temperature", "motion", "humidity", "contact", "imu", "nfc", "onewire", "1wire"]
     MODULE_URLINFO = "https://github.com/CleepDevice/cleepapp-sensors"
     MODULE_URLHELP = "https://github.com/CleepDevice/cleepapp-sensors/wiki"
     MODULE_URLBUGS = "https://github.com/CleepDevice/cleepapp-sensors/issues"
@@ -69,6 +71,7 @@ class Sensors(CleepModule):
         self._register_addon(SensorOnewire(self))
         self._register_addon(SensorDht22(self))
         self._register_addon(SensorImuMpu6050(self))
+        self._register_addon(SensorNfcPn5180(self))
 
     def _register_addon(self, addon):
         """
@@ -680,12 +683,15 @@ class Sensors(CleepModule):
         """
         Hide the internal GPIO device name from errors shown to the user.
 
-        Sensors names GPIO devices as "<sensor name>_motion", "<sensor name>_dht22" or "<sensor name>_contact".
+        Sensors names GPIO devices as "<sensor name>_motion", "<sensor name>_dht22",
+        "<sensor name>_contact" or "<sensor name>_nfc_<role>".
         """
         if not message or not sensor_name:
             return message
         for suffix in ("_motion", "_dht22", "_contact"):
             message = message.replace(f'"{sensor_name}{suffix}"', f'"{sensor_name}"')
+        for role in ("nss", "miso", "mosi", "sck", "rst", "busy"):
+            message = message.replace(f'"{sensor_name}_nfc_{role}"', f'"{sensor_name}"')
         return message
 
     def _reraise_sensor_error(self, error, fallback):

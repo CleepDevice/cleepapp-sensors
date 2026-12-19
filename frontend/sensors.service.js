@@ -21,6 +21,9 @@ function($q, $rootScope, rpcService, cleepService) {
             if (devices[uuid].type === 'contact' && devices[uuid].open) {
                 devices[uuid].__widget.mdcolors = '{background:"default-accent-400"}';
             }
+            if (devices[uuid].type === 'nfc' && devices[uuid].present) {
+                devices[uuid].__widget.mdcolors = '{background:"default-accent-400"}';
+            }
         }
 
         return devices;
@@ -107,6 +110,23 @@ function($q, $rootScope, rpcService, cleepService) {
                 cleepService.devices[i].open = false;
                 cleepService.devices[i].lastduration = params.duration;
                 cleepService.devices[i].__widget.mdcolors = '{background:"default-primary-300"}';
+                break;
+            }
+        }
+    });
+
+    /**
+     * Catch NFC events
+     */
+    $rootScope.$on('sensors.nfc.update', function(event, uuid, params) {
+        for (var i=0; i<cleepService.devices.length; i++) {
+            if (cleepService.devices[i].uuid === uuid) {
+                cleepService.devices[i].lastupdate = params.lastupdate;
+                cleepService.devices[i].present = params.present;
+                cleepService.devices[i].uid = params.uid;
+                cleepService.devices[i].__widget.mdcolors = params.present
+                    ? '{background:"default-accent-400"}'
+                    : '{background:"default-primary-300"}';
                 break;
             }
         }
