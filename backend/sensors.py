@@ -386,7 +386,7 @@ class Sensors(CleepModule):
             for gpio in gpios:
                 resp_gpio = self._register_gpio(gpio)
                 if resp_gpio.error:
-                    raise CommandError(resp_gpio.message)
+                    raise CommandError(self._public_gpio_error(resp_gpio.message, data.get("name")))
                 gpio_devices.append(resp_gpio.data)
 
             # fill sensors gpios
@@ -523,9 +523,13 @@ class Sensors(CleepModule):
         if addon is None:
             raise CommandError(f'Unhandled sensor type "{sensor["type"]}-{sensor["subtype"]}"')
 
+        sensor = copy.deepcopy(sensor)
+        gpio_swap = None
         sensor_devices = []
         gpio_devices = []
         try:
+            gpio_swap = self._move_sensor_gpio_if_needed(sensor, addon, data)
+
             # prepare data mixing all params from all sensors
             updated = addon.update(sensor, data)
             gpios = updated["gpios"]
@@ -537,7 +541,7 @@ class Sensors(CleepModule):
             for gpio in gpios:
                 resp_gpio = self.send_command("update_gpio", "gpios", self._fix_gpio_device(gpio))
                 if resp_gpio.error:
-                    raise CommandError(resp_gpio.message)
+                    raise CommandError(self._public_gpio_error(resp_gpio.message, data.get("name")))
                 gpio_devices.append(resp_gpio.data)
 
             # update sensors
@@ -558,8 +562,125 @@ class Sensors(CleepModule):
             return sensor_devices
 
         except Exception as error:
+            if gpio_swap:
+                self._rollback_sensor_gpio(gpio_swap)
             self.logger.exception('Error occured updating sensor "%s": %s', sensor_uuid, data)
             self._reraise_sensor_error(error, "Error updating sensor")
+
+    def _move_sensor_gpio_if_needed(self, sensor, addon, data):
+        """
+        Move a sensor to another GPIO when the update asks for a different pin.
+
+        Returns:
+            dict or None: swap details used to roll back, or None when the pin stays the same
+        """
+        new_gpio = data.get("gpio")
+        current_gpios = sensor.get("gpios") or []
+        if not new_gpio or not current_gpios:
+            return None
+
+        current_gpio = current_gpios[0].get("gpio")
+        if new_gpio == current_gpio:
+            return None
+
+        request = addon._replacement_gpio(sensor, data)
+        if not request:
+            raise InvalidParameter("This sensor gpio cannot be changed")
+        if new_gpio not in self.raspi_gpios:
+            raise InvalidParameter(f'Gpio "{new_gpio}" does not exist for this raspberry pi')
+        if new_gpio in self._get_assigned_gpios():
+            raise InvalidParameter(f'Gpio "{new_gpio}" is already used')
+
+        # The current GPIO still owns the canonical name, so create the new pin
+        # under a temporary name, then rename it after the old pin is released.
+        final_name = request.get("name")
+        temporary_request = copy.deepcopy(request)
+        temporary_request["name"] = f"{final_name}.{sensor['uuid']}"
+
+        created = self._register_gpio(temporary_request)
+        if created.error:
+            raise CommandError(self._public_gpio_error(created.message, sensor.get("name")))
+
+        deleted = self.send_command("delete_gpio", "gpios", {"device_uuid": current_gpios[0]["uuid"]})
+        if deleted.error:
+            self.send_command("delete_gpio", "gpios", {"device_uuid": created.data["uuid"]})
+            raise CommandError(deleted.message)
+
+        renamed = self.send_command(
+            "update_gpio",
+            "gpios",
+            {
+                "device_uuid": created.data["uuid"],
+                "name": final_name,
+                "keep": request.get("keep", False),
+                "inverted": request.get("inverted", False),
+            },
+        )
+        if renamed.error:
+            self.send_command("delete_gpio", "gpios", {"device_uuid": created.data["uuid"]})
+            restored = self._register_gpio(
+                addon._replacement_gpio(
+                    sensor,
+                    {
+                        "name": sensor.get("name"),
+                        "gpio": current_gpio,
+                        "inverted": sensor.get("inverted", False),
+                    },
+                )
+            )
+            if restored.error:
+                self.logger.error('Unable to restore gpio "%s": %s', current_gpio, restored.message)
+            raise CommandError(self._public_gpio_error(renamed.message, sensor.get("name")))
+
+        sensor["gpios"] = [
+            {
+                "uuid": created.data["uuid"],
+                "pin": created.data["pin"],
+                "gpio": created.data["gpio"],
+            }
+        ]
+        return {
+            "old": current_gpios[0],
+            "new": created.data,
+            "request": request,
+            "restore": addon._replacement_gpio(
+                sensor,
+                {
+                    "name": sensor.get("name"),
+                    "gpio": current_gpio,
+                    "inverted": sensor.get("inverted", False),
+                },
+            ),
+        }
+
+    def _rollback_sensor_gpio(self, gpio_swap):
+        """
+        Restore the previous GPIO after a failed pin change.
+        """
+        new_uuid = gpio_swap["new"]["uuid"]
+        deleted = self.send_command("delete_gpio", "gpios", {"device_uuid": new_uuid})
+        if deleted.error:
+            self.logger.error('Unable to release new gpio "%s" during rollback: %s', new_uuid, deleted.message)
+
+        restored = self._register_gpio(gpio_swap["restore"])
+        if restored.error:
+            self.logger.error(
+                'Unable to restore gpio "%s" during rollback: %s',
+                gpio_swap["old"].get("gpio"),
+                restored.message,
+            )
+
+    def _public_gpio_error(self, message, sensor_name):
+        """
+        Hide the internal GPIO device name from errors shown to the user.
+
+        Sensors names GPIO devices as "<sensor name>_motion" or "<sensor name>_dht22".
+        """
+        if not message or not sensor_name:
+            return message
+        for suffix in ("_motion", "_dht22"):
+            message = message.replace(f'"{sensor_name}{suffix}"', f'"{sensor_name}"')
+        return message
 
     def _reraise_sensor_error(self, error, fallback):
         """

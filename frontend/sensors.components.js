@@ -40,7 +40,6 @@ angular
     </config-basic>
     <config-select
         ng-if="$ctrl.hasDriverInstalled"
-        cl-disabled="$ctrl.updateDevice"
         cl-title="Select onewire device to use" cl-btn-icon="magnify-scan" cl-btn-tooltip="Scan onewire bus"
         cl-items="$ctrl.onewires" cl-model="$ctrl.onewire" cl-click="$ctrl.getOnewires()"
     ></config-select>
@@ -58,10 +57,19 @@ angular
         ctrl.hasDriverInstalled = false;
         ctrl.title = '';
         ctrl.onewires = [];
+        ctrl.currentDevice = undefined;
 
         ctrl.$onChanges = function (changes) {
             if (changes.drivers?.currentValue) {
                 ctrl.hasDriverInstalled = !!changes.drivers.currentValue['onewire'];
+            }
+            if (changes.onewire?.currentValue?.device && !ctrl.onewires.length) {
+                ctrl.currentDevice = changes.onewire.currentValue.device;
+                ctrl.onewires = [{
+                    label: 'DS18B20 ' + changes.onewire.currentValue.device,
+                    value: changes.onewire.currentValue,
+                    disabled: false,
+                }];
             }
             ctrl.setTitle();
         };
@@ -79,17 +87,23 @@ angular
                     const onewires = [];
                     for (const onewire of (resp.data || [])) {
                         const disabled = (ctrl.devices || []).some(function(device) {
+                            if (ctrl.updateDevice && ctrl.currentDevice && device.device === ctrl.currentDevice) {
+                                return false;
+                            }
                             return ctrl.__compareDevices(device, onewire);
                         });
                         onewires.push({
-                            label: onewire.device,
+                            label: 'DS18B20 ' + onewire.device,
                             value: onewire,
                             disabled: disabled,
                         });
                     }
                     ctrl.onewires = onewires;
+                    const current = ctrl.updateDevice && ctrl.currentDevice
+                        ? onewires.find(function(item) { return item.value.device === ctrl.currentDevice && !item.disabled; })
+                        : undefined;
                     const firstFree = onewires.find(function(item) { return !item.disabled; });
-                    ctrl.onewire = firstFree ? firstFree.value : undefined;
+                    ctrl.onewire = current ? current.value : (firstFree ? firstFree.value : undefined);
 
                     if (!ctrl.onewires.length) {
                         toastService.info('No device detected. Please check connections or reboot raspberry if not already done.');

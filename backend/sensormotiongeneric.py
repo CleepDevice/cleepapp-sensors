@@ -112,6 +112,18 @@ class SensorMotionGeneric(Sensor):
             ],
         }
 
+    def _replacement_gpio(self, sensor, params):
+        """
+        Return the input gpio request for a motion pin change.
+        """
+        return {
+            "name": params.get("name") + "_motion",
+            "gpio": params.get("gpio"),
+            "mode": "input",
+            "keep": False,
+            "inverted": params.get("inverted"),
+        }
+
     def update(self, sensor, params):
         """
         Returns sensor data to update

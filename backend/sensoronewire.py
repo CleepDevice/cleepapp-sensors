@@ -4,7 +4,7 @@
 import os
 import glob
 import time
-from cleep.exception import CommandError
+from cleep.exception import CommandError, InvalidParameter
 from .sensor import Sensor
 from .sensorsutils import SensorsUtils
 from .onewiredriver import OnewireDriver
@@ -204,6 +204,15 @@ class SensorOnewire(Sensor):
                 "message": 'Offset_unit value must be either "celsius" or "fahrenheit"',
             },
         ])
+
+        if params.get("device") and params.get("device") != sensor.get("device"):
+            used = self._search_device("device", params.get("device"))
+            if used is not None and used.get("uuid") != sensor.get("uuid"):
+                raise InvalidParameter(f'Onewire device "{params.get("device")}" is already used')
+            if not params.get("path"):
+                raise InvalidParameter("Onewire device path is missing")
+            sensor["device"] = params.get("device")
+            sensor["path"] = params.get("path")
 
         # update sensor
         sensor["name"] = params.get("name")

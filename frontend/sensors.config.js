@@ -98,12 +98,12 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                 toast.error('Please fill the sensor name');
                 return false;
             }
-            if (!self.updateDevice && self.type && self.type.subtype === self.SUBTYPES.ONEWIRE) {
+            if (self.type && self.type.subtype === self.SUBTYPES.ONEWIRE) {
                 if (!self.onewire || !self.onewire.device) {
                     toast.error('Please scan and select an onewire device');
                     return false;
                 }
-            } else if (!self.updateDevice && (!self.selectedGpios[0] || !self.selectedGpios[0].gpio)) {
+            } else if (!self.selectedGpios[0] || !self.selectedGpios[0].gpio) {
                 toast.error('Please select a gpio pin');
                 return false;
             }
@@ -160,10 +160,6 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     offset: self.offset,
                     offset_unit: self.offsetUnit,
                 };
-            }
-
-            if (update && Object.prototype.hasOwnProperty.call(data, 'gpio')) {
-                delete data.gpio;
             }
 
             return data;
@@ -354,13 +350,13 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
         }));
 
         self.getSensorSubtitle = function (sensor) {
-            let subtitle = 'Gpios: ' + sensor.gpios.map((gpio) => gpio.gpio).join(',');
+            let subtitle = sensor.gpios.map((gpio) => gpio.gpio).join(', ');
 
             switch (sensor.type) {
                 case 'temperature':
                 case 'dht22':
-                    subtitle += ' - Offset: ' + sensor.offset + '°C';
-                    subtitle += ' - Freq: ' + (sensor.interval / 60) + 'mins';
+                    subtitle += ' · offset ' + sensor.offset + '°C';
+                    subtitle += ' · every ' + (sensor.interval / 60) + ' min';
                     break;
                 case 'motion':
                     break;
@@ -374,19 +370,19 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
 
             switch (sensor.type) {
                 case 'temperature':
-                    title += ' value: ' + (sensor.celsius == null ? '-' : sensor.celsius + '°C');
+                    title += sensor.celsius == null ? '-' : sensor.celsius + '°C';
                     break;
                 case 'dht22':
-                    title += ' value: ' + (sensor.celsius == null ? '-' : sensor.celsius + '°C');
-                    title += ', humidity: ' + (sensor.humidity == null ? '-' : sensor.humidity) + '%';
+                    title += sensor.celsius == null ? '-' : sensor.celsius + '°C';
+                    title += ', ' + (sensor.humidity == null ? '-' : sensor.humidity) + '%';
                     break;
                 case 'motion':
-                    title += ' value: ' + (sensor.on ? 'ON' : 'OFF');
-                    title += ', last duration: ' + (sensor.lastduration || 0) + 'secs';
+                    title += sensor.on ? 'ON' : 'OFF';
+                    title += ', last motion ' + (sensor.lastduration || 0) + ' s';
                     break;
             }
 
-            title += ', last update: ' + $filter('hrDatetime')(sensor.lastupdate);
+            title += ' · ' + $filter('hrDatetime')(sensor.lastupdate);
 
             return title;
         };

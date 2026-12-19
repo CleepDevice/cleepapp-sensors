@@ -342,3 +342,57 @@ class MotionGenericSensorTests(unittest.TestCase):
         self.assertEqual(self.session.event_call_count('sensors.motion.update'), 0, 'Sensors.motion.update should not be called')
         self.assertEqual(self.session.event_call_count('sensors.motion.on'), 0, 'Sensors.motion.on event not should be called')
         self.assertEqual(self.session.event_call_count('sensors.motion.off'), 0, 'Sensors.motion.off should not be called')
+
+    def test_update_sensor_moves_gpio(self):
+        self.module.raspi_gpios = {'GPIO18': 12, 'GPIO19': 35}
+        self.get_addon().raspi_gpios = self.module.raspi_gpios
+        self.session.add_mock_command(self.session.make_mock_command('add_gpio', side_effect=[
+            {'uuid': 'gpio-18', 'pin': 12, 'gpio': 'GPIO18'},
+            {'uuid': 'gpio-19', 'pin': 35, 'gpio': 'GPIO19'},
+        ]))
+        self.session.add_mock_command(self.session.make_mock_command('update_gpio', data={
+            'uuid': 'gpio-19',
+            'pin': 35,
+            'gpio': 'GPIO19',
+        }))
+        self.session.add_mock_command(self.session.make_mock_command('delete_gpio', data=True))
+        self.module._start_sensor_task = Mock()
+        self.module._stop_sensor_task = Mock()
+
+        added = self.module.add_sensor('motion', 'generic', {
+            'name': 'hall',
+            'gpio': 'GPIO18',
+            'inverted': False,
+        })[0]
+
+        self.session.set_mock_command_response('get_assigned_gpios', data=['GPIO18'])
+
+        updated = self.module.update_sensor(added['uuid'], {
+            'name': 'hall',
+            'gpio': 'GPIO19',
+            'inverted': False,
+        })[0]
+
+        self.assertEqual(updated['uuid'], added['uuid'], 'Sensor uuid should stay the same')
+        self.assertEqual(updated['gpios'][0]['gpio'], 'GPIO19', 'Motion sensor should move to the new gpio')
+        self.assertEqual(updated['gpios'][0]['uuid'], 'gpio-19', 'Motion sensor should store the new gpio uuid')
+        self.session.assert_command_called_with('delete_gpio', {'device_uuid': 'gpio-18'}, to='gpios')
+        self.assertTrue(
+            self.session.command_called_with('add_gpio', {
+                'name': 'hall_motion.' + added['uuid'],
+                'gpio': 'GPIO19',
+                'mode': 'input',
+                'keep': False,
+                'inverted': False,
+            }, to='gpios'),
+            'New gpio should be created with a temporary name',
+        )
+        self.assertTrue(
+            self.session.command_called_with('update_gpio', {
+                'device_uuid': 'gpio-19',
+                'name': 'hall_motion',
+                'keep': False,
+                'inverted': False,
+            }, to='gpios'),
+            'New gpio should be renamed after the previous gpio is released',
+        )

@@ -38,15 +38,8 @@
             "header": {
                 "icon": "motion-sensor"
             },
-            "content": "<span class=\"md-display-1\">{{ device.on ? 'ON' : 'OFF' }}</span>",
+            "content": "<div layout=\"column\" layout-align=\"center center\"><span class=\"md-display-1\">{{ device.on ? 'ON' : 'OFF' }}</span><span class=\"md-caption\">{{ device.lastupdate | hrDatetime:true }}</span></div>",
             "footer": [
-                {
-                    "type": "text",
-                    "tooltip": "Last update",
-                    "icon": "clock",
-                    "attr": "lastupdate",
-                    "filter": "hrDatetime:true"
-                },
                 {
                     "type": "chart",
                     "options": {

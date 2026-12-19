@@ -335,6 +335,79 @@ class OnewireSensorTests(unittest.TestCase):
         self.assertTrue('interval' in updated_sensor, '"interval" field must exist in onewire sensor')
         self.assertEqual(updated_sensor['interval'], 180, '"interval" should be updated')
 
+    def test_update_changes_device(self):
+        sensor = {
+            'lastupdate': 12345678,
+            'uuid': '123-456-789',
+            'name': 'name',
+            'interval': 120,
+            'type': 'temperature',
+            'subtype': 'onewire',
+            'offset': 0,
+            'offsetunit': SensorsUtils.TEMP_CELSIUS,
+            'device': '28-old',
+            'path': 'old-path',
+            'celsius': 20,
+            'fahrenheit': 68,
+        }
+        addon = self.get_addon()
+
+        def search_device(key, value):
+            if key == 'uuid':
+                return sensor
+            return None
+
+        addon._search_device = search_device
+        res = addon.update(sensor, {
+            "name": "name",
+            "interval": 120,
+            "offset": 0,
+            "offset_unit": SensorsUtils.TEMP_CELSIUS,
+            "device": "28-new",
+            "path": "new-path",
+        })
+
+        updated = res['sensors'][0]
+        self.assertEqual(updated['uuid'], '123-456-789', 'Sensor uuid should stay the same')
+        self.assertEqual(updated['device'], '28-new', 'Onewire device should be updated')
+        self.assertEqual(updated['path'], 'new-path', 'Onewire path should be updated')
+
+    def test_update_rejects_used_device(self):
+        sensor = {
+            'lastupdate': 12345678,
+            'uuid': '123-456-789',
+            'name': 'name',
+            'interval': 120,
+            'type': 'temperature',
+            'subtype': 'onewire',
+            'offset': 0,
+            'offsetunit': SensorsUtils.TEMP_CELSIUS,
+            'device': '28-old',
+            'path': 'old-path',
+            'celsius': 20,
+            'fahrenheit': 68,
+        }
+        addon = self.get_addon()
+
+        def search_device(key, value):
+            if key == 'uuid':
+                return sensor
+            if key == 'device' and value == '28-used':
+                return {'uuid': 'other-uuid', 'device': '28-used'}
+            return None
+
+        addon._search_device = search_device
+        with self.assertRaises(InvalidParameter) as cm:
+            addon.update(sensor, {
+                "name": "name",
+                "interval": 120,
+                "offset": 0,
+                "offset_unit": SensorsUtils.TEMP_CELSIUS,
+                "device": "28-used",
+                "path": "used-path",
+            })
+        self.assertEqual(cm.exception.message, 'Onewire device "28-used" is already used')
+
     def test_update_invalid_params(self):
         sensor = {
             'lastupdate': 12345678,

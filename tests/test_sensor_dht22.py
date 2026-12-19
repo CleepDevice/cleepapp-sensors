@@ -418,3 +418,88 @@ class Dht22SensorTests(unittest.TestCase):
             {"name": "name_dht22", "gpio": "GPIO18", "usage": "dht22"},
             to="gpios",
         )
+
+    def test_update_sensor_moves_gpio(self):
+        self.module.raspi_gpios = {"GPIO18": 12, "GPIO19": 35}
+        self.get_addon().raspi_gpios = self.module.raspi_gpios
+        self.session.add_mock_command(
+            self.session.make_mock_command(
+                "reserve_gpio",
+                side_effect=[
+                    {"uuid": "gpio-18", "pin": 12, "gpio": "GPIO18"},
+                    {"uuid": "gpio-19", "pin": 35, "gpio": "GPIO19"},
+                ],
+            )
+        )
+        self.session.add_mock_command(self.session.make_mock_command("delete_gpio", data=True))
+        self.session.add_mock_command(
+            self.session.make_mock_command(
+                "update_gpio",
+                data={"uuid": "gpio-19", "pin": 35, "gpio": "GPIO19"},
+            )
+        )
+        self.module._start_sensor_task = Mock()
+        self.module._stop_sensor_task = Mock()
+
+        added = self.module.add_sensor(
+            "dht22",
+            "dht22",
+            {"name": "salon", "gpio": "GPIO18", "interval": 100, "offset": 0, "offset_unit": SensorsUtils.TEMP_CELSIUS},
+        )[0]
+
+        self.session.set_mock_command_response("get_assigned_gpios", data=["GPIO18"])
+
+        updated = self.module.update_sensor(
+            added["uuid"],
+            {"name": "salon", "gpio": "GPIO19", "interval": 100, "offset": 0, "offset_unit": SensorsUtils.TEMP_CELSIUS},
+        )[0]
+
+        self.assertEqual(updated["uuid"], added["uuid"], "Sensor uuid should stay the same")
+        self.assertEqual(updated["gpios"][0]["gpio"], "GPIO19", "DHT22 should move to the new gpio")
+        self.assertEqual(updated["gpios"][0]["pin"], 35, "DHT22 should store the new pin")
+        self.session.assert_command_called_with("delete_gpio", {"device_uuid": "gpio-18"}, to="gpios")
+        self.assertTrue(
+            self.session.command_called_with(
+                "reserve_gpio",
+                {"name": "salon_dht22." + added["uuid"], "gpio": "GPIO19", "usage": "dht22"},
+                to="gpios",
+            ),
+            "New gpio should be reserved with a temporary name",
+        )
+        self.assertTrue(
+            self.session.command_called_with(
+                "update_gpio",
+                {"device_uuid": "gpio-19", "name": "salon_dht22", "keep": False, "inverted": False},
+                to="gpios",
+            ),
+            "New gpio should be renamed after the previous gpio is released",
+        )
+
+    def test_update_sensor_rejects_used_gpio(self):
+        self.module.raspi_gpios = {"GPIO18": 12, "GPIO19": 35}
+        self.get_addon().raspi_gpios = self.module.raspi_gpios
+        self.session.add_mock_command(
+            self.session.make_mock_command(
+                "reserve_gpio",
+                data={"uuid": "gpio-18", "pin": 12, "gpio": "GPIO18"},
+            )
+        )
+        self.module._start_sensor_task = Mock()
+        self.module._stop_sensor_task = Mock()
+
+        added = self.module.add_sensor(
+            "dht22",
+            "dht22",
+            {"name": "salon", "gpio": "GPIO18", "interval": 100, "offset": 0, "offset_unit": SensorsUtils.TEMP_CELSIUS},
+        )[0]
+
+        self.session.set_mock_command_response("get_assigned_gpios", data=["GPIO18", "GPIO19"])
+
+        with self.assertRaises(InvalidParameter) as cm:
+            self.module.update_sensor(
+                added["uuid"],
+                {"name": "salon", "gpio": "GPIO19", "interval": 100, "offset": 0, "offset_unit": SensorsUtils.TEMP_CELSIUS},
+            )
+        self.assertEqual(cm.exception.message, 'Gpio "GPIO19" is already used')
+        stored = self.module._get_device(added["uuid"])
+        self.assertEqual(stored["gpios"][0]["gpio"], "GPIO18", "Failed gpio change should keep the previous pin")

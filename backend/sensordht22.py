@@ -135,6 +135,16 @@ class SensorDht22(Sensor):
             ],
         }
 
+    def _replacement_gpio(self, sensor, params):
+        """
+        Return the reserved gpio request for a DHT22 pin change.
+        """
+        return {
+            "name": params.get("name") + "_dht22",
+            "gpio": params.get("gpio"),
+            "usage": self.USAGE_DHT22,
+        }
+
     def update(self, sensor, params):
         """
         Returns sensor data to update

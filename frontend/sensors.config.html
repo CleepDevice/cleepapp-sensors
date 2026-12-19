@@ -47,7 +47,7 @@
     ></config-sensor-onewire>
     <config-gpios-pins
         ng-if="$ctrl.type && $ctrl.type.subtype !== $ctrl.SUBTYPES.ONEWIRE"
-        cl-title="Configure sensor pins" readonly="$ctrl.updateDevice" selected-gpios="$ctrl.selectedGpios"
+        cl-title="Configure sensor pins" selected-gpios="$ctrl.selectedGpios"
     ></config-gpios-pins>
     <config-switch
         ng-if="$ctrl.type && $ctrl.type.type === $ctrl.TYPES.MOTION"

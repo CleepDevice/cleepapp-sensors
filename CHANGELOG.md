@@ -33,6 +33,10 @@
 - Slightly enlarge the sensor wiring diagrams
 - Use clearer sensor type labels: Motion sensor, DS18B20 temperature, DHT22 temperature + humidity
 - Place Cancel and Update sensor on the same row when editing a sensor
+- Show the motion widget last update under ON/OFF in smaller text
+- Use simpler labels in the sensors configuration list
+- Label scanned 1-Wire devices as DS18B20
+- Allow changing a sensor GPIO or DS18B20 device while keeping the same device and chart history
 
 ### Fixed
 
@@ -55,6 +59,7 @@
 - Driver uninstall frees GPIO4 with `device_uuid`, and sensor deletion checks reservation with the GPIO name so the last DS18B20 does not delete GPIO4
 - Refresh sensor values in the configuration list when a device update arrives
 - Store motion `lastduration` from the `sensors.motion.off` duration so the configuration list shows the latest OFF duration
+- Change a sensor GPIO without treating the internal GPIO name as an already used sensor name
 
 ## [1.2.0] - 2024-10-25
 

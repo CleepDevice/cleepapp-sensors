@@ -14,6 +14,19 @@ class Sensor:
     # Reserved GPIOs stay allocated after sensor deletion unless the addon owns that reservation.
     RELEASE_RESERVED_GPIO = False
 
+    def _replacement_gpio(self, sensor, params):
+        """
+        Return the gpios request used to move this sensor to another pin.
+
+        Args:
+            sensor (dict): current sensor
+            params (dict): update parameters
+
+        Returns:
+            dict or None: gpio request, or None when the pin cannot change
+        """
+        return None
+
     def __init__(self, sensors):
         """
         Constructor
