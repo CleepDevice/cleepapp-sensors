@@ -68,6 +68,30 @@
                 }
             ]
         },
+        "imu": {
+            "header": {
+                "icon": "axis-arrow"
+            },
+            "content": "<div layout=\"column\" layout-align=\"center center\"><span class=\"md-display-1\">{{ device.pitch == null ? '-' : device.pitch }}°</span><span class=\"md-title\">{{ device.roll == null ? '-' : device.roll }}°</span><span class=\"md-caption\">vibration {{ device.vibration == null ? '-' : device.vibration }}</span></div>",
+            "footer": [
+                {
+                    "type": "text",
+                    "tooltip": "Last update",
+                    "icon": "clock",
+                    "attr": "lastupdate",
+                    "filter": "hrDatetime:true"
+                },
+                {
+                    "type": "chart",
+                    "options": {
+                        "type": "line",
+                        "fields": ["timestamp", "pitch", "roll", "vibration"],
+                        "color": "#24A222",
+                        "label": "Tilt and vibration"
+                    }
+                }
+            ]
+        },
         "dht22": {
             "header": {
                 "icon": "thermometer"

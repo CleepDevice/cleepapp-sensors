@@ -7,6 +7,7 @@ from cleep.core import CleepModule
 from cleep.exception import CommandError, InvalidParameter, MissingParameter
 
 from .sensor_contact_magnetic import SensorContactMagnetic
+from .sensor_imu_mpu6050 import SensorImuMpu6050
 from .sensordht22 import SensorDht22
 from .sensormotiongeneric import SensorMotionGeneric
 from .sensoronewire import SensorOnewire
@@ -21,6 +22,7 @@ class Sensors(CleepModule):
      - motion
      - DHT22
      - magnetic contact
+     - MPU6050
      - ...
     """
 
@@ -28,13 +30,13 @@ class Sensors(CleepModule):
     MODULE_VERSION = "2.0.0"
     MODULE_CATEGORY = "APPLICATION"
     MODULE_DEPS = ["gpios"]
-    MODULE_DESCRIPTION = "Read temperature, humidity, motion and opening sensors"
+    MODULE_DESCRIPTION = "Read temperature, humidity, motion, opening and IMU sensors"
     MODULE_LONGDESCRIPTION = (
-        "Follow environment temperature and humidity, detect motion, and watch door or window contacts.<br>"
-        "Supported sensors: DS18B20 (1-Wire), DHT22, generic PIR / motion inputs, and magnetic contacts.<br>"
+        "Follow environment temperature and humidity, detect motion, watch door contacts, and read MPU6050 tilt.<br>"
+        "Supported sensors: DS18B20 (1-Wire), DHT22, generic PIR / motion inputs, magnetic contacts, and MPU6050.<br>"
         "Depends on the <b>gpios</b> application."
     )
-    MODULE_TAGS = ["sensors", "temperature", "motion", "humidity", "contact", "onewire", "1wire"]
+    MODULE_TAGS = ["sensors", "temperature", "motion", "humidity", "contact", "imu", "onewire", "1wire"]
     MODULE_URLINFO = "https://github.com/CleepDevice/cleepapp-sensors"
     MODULE_URLHELP = "https://github.com/CleepDevice/cleepapp-sensors/wiki"
     MODULE_URLBUGS = "https://github.com/CleepDevice/cleepapp-sensors/issues"
@@ -66,6 +68,7 @@ class Sensors(CleepModule):
         self._register_addon(SensorContactMagnetic(self))
         self._register_addon(SensorOnewire(self))
         self._register_addon(SensorDht22(self))
+        self._register_addon(SensorImuMpu6050(self))
 
     def _register_addon(self, addon):
         """

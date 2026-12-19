@@ -1,7 +1,7 @@
 angular
 .module('Cleep')
-.directive('sensorsConfigComponent', ['$rootScope', 'toastService', 'cleepService', 'sensorsService', 'confirmService', '$filter', '$timeout',
-function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $timeout) {
+.directive('sensorsConfigComponent', ['$rootScope', 'toastService', 'cleepService', 'sensorsService', 'confirmService', '$filter', '$timeout', '$location',
+function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $timeout, $location) {
 
     var sensorsController = ['$scope', function($scope) {
         var self = this;
@@ -21,16 +21,23 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
         self.interval = self.intervals[1].value;
         self.offset = 0;
         self.offsetUnit = 'celsius';
+        self.addresses = [
+            { label: 'Only one, or the first: AD0 left unconnected', value: 104 },
+            { label: 'The second one: AD0 connected to 3.3V', value: 105 },
+        ];
+        self.address = self.addresses[0].value;
         self.TYPES = {
             MULTI: 'multi',
             MOTION: 'motion',
             CONTACT: 'contact',
+            IMU: 'imu',
             TEMPERATURE: 'temperature',
             DHT22: 'dht22',
         };
         self.SUBTYPES = {
             GENERIC: 'generic',
             MAGNETIC: 'magnetic',
+            MPU6050: 'mpu6050',
             ONEWIRE: 'onewire',
             DHT22: 'dht22',
         };
@@ -92,7 +99,12 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
             self.offsetUnit = 'celsius';
             self.onewires = [];
             self.onewire = undefined;
+            self.address = self.addresses[0].value;
             self._refreshGpios();
+        };
+
+        self.gotoDriversPage = function() {
+            $location.url('/module/system?tab=drivers');
         };
 
         self._validateSensorForm = function() {
@@ -103,6 +115,15 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
             if (self.type && self.type.subtype === self.SUBTYPES.ONEWIRE) {
                 if (!self.onewire || !self.onewire.device) {
                     toast.error('Please scan and select an onewire device');
+                    return false;
+                }
+            } else if (self.type && self.type.subtype === self.SUBTYPES.MPU6050) {
+                if (!self.drivers.i2c) {
+                    toast.error('Please install the I2C driver');
+                    return false;
+                }
+                if (self.address !== 104 && self.address !== 105) {
+                    toast.error('Please choose which MPU6050 module to use');
                     return false;
                 }
             } else if (!self.selectedGpios[0] || !self.selectedGpios[0].gpio) {
@@ -129,7 +150,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                 return;
             }
 
-            if (self.type.subtype === self.SUBTYPES.ONEWIRE) {
+            if (self.type.subtype === self.SUBTYPES.ONEWIRE || self.type.subtype === self.SUBTYPES.MPU6050) {
                 self.selectedGpios = [];
                 return;
             }
@@ -161,6 +182,11 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     interval: self.interval,
                     offset: self.offset,
                     offset_unit: self.offsetUnit,
+                };
+            } else if (self.type.subtype === self.SUBTYPES.MPU6050) {
+                data = {
+                    name: self.name,
+                    address: self.address,
                 };
             }
 
@@ -212,6 +238,9 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                 self.interval = device.interval;
                 self.offset = device.offset;
                 self.offsetUnit = 'celsius';
+            } else if (self.type.subtype === self.SUBTYPES.MPU6050) {
+                self.selectedGpios = [];
+                self.address = device.address;
             }
         };
 
@@ -281,6 +310,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     var typeLabels = {
                         generic: 'Motion sensor',
                         magnetic: 'Door / window contact',
+                        mpu6050: 'MPU6050 tilt + vibration',
                         onewire: 'DS18B20 temperature',
                         dht22: 'DHT22 temperature + humidity',
                     };
@@ -353,13 +383,16 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
         }));
 
         self.getSensorSubtitle = function (sensor) {
-            let subtitle = sensor.gpios.map((gpio) => gpio.gpio).join(', ');
+            let subtitle = (sensor.gpios || []).map((gpio) => gpio.gpio).join(', ');
 
             switch (sensor.type) {
                 case 'temperature':
                 case 'dht22':
                     subtitle += ' · offset ' + sensor.offset + '°C';
                     subtitle += ' · every ' + (sensor.interval / 60) + ' min';
+                    break;
+                case 'imu':
+                    subtitle = Number(sensor.address) === 105 ? 'AD0 connected to 3.3V' : 'AD0 left unconnected';
                     break;
                 case 'motion':
                 case 'contact':
@@ -388,6 +421,11 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
                     title += sensor.open ? 'OPEN' : 'CLOSED';
                     title += ', last open ' + (sensor.lastduration || 0) + ' s';
                     break;
+                case 'imu':
+                    title += sensor.pitch == null ? '-' : sensor.pitch + '°';
+                    title += ' / ' + (sensor.roll == null ? '-' : sensor.roll + '°');
+                    title += ', vibration ' + (sensor.vibration == null ? '-' : sensor.vibration);
+                    break;
             }
 
             title += ' · ' + $filter('hrDatetime')(sensor.lastupdate);
@@ -399,6 +437,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $tim
             switch (sensorType) {
                 case 'motion': return 'motion-sensor';
                 case 'contact': return 'door';
+                case 'imu': return 'axis-arrow';
                 case 'temperature':
                 case 'dht22': return 'thermometer';
                 default: return 'lightbulb-question';

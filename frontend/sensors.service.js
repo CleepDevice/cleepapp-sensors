@@ -113,6 +113,21 @@ function($q, $rootScope, rpcService, cleepService) {
     });
 
     /**
+     * Catch IMU events
+     */
+    $rootScope.$on('sensors.imu.update', function(event, uuid, params) {
+        for (var i=0; i<cleepService.devices.length; i++) {
+            if (cleepService.devices[i].uuid === uuid) {
+                cleepService.devices[i].lastupdate = params.lastupdate;
+                cleepService.devices[i].pitch = params.pitch;
+                cleepService.devices[i].roll = params.roll;
+                cleepService.devices[i].vibration = params.vibration;
+                break;
+            }
+        }
+    });
+
+    /**
      * Catch temperature events
      */
     $rootScope.$on('sensors.temperature.update', function(event, uuid, params) {

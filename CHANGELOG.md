@@ -38,6 +38,8 @@
 - Label scanned 1-Wire devices as DS18B20
 - Allow changing a sensor GPIO or DS18B20 device while keeping the same device and chart history
 - Add magnetic door and window contacts as opening sensors, with OPEN/CLOSED state, chart history and dedicated events
+- Add MPU6050 sensors over I2C, with tilt, vibration, shock events and a wiring diagram
+- Explain the two MPU6050 AD0 wirings without showing I2C addresses in the form
 
 ### Fixed
 

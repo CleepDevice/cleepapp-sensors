@@ -18,6 +18,8 @@ from backend.sensorscontactopenevent import SensorsContactOpenEvent
 from backend.sensorscontactupdateevent import SensorsContactUpdateEvent
 from backend.sensorsdht22updateevent import SensorsDht22UpdateEvent
 from backend.sensorshumidityupdateevent import SensorsHumidityUpdateEvent
+from backend.sensorsimushockevent import SensorsImuShockEvent
+from backend.sensorsimuupdateevent import SensorsImuUpdateEvent
 from backend.sensorsmotionoffevent import SensorsMotionOffEvent
 from backend.sensorsmotiononevent import SensorsMotionOnEvent
 from backend.sensorsmotionupdateevent import SensorsMotionUpdateEvent
@@ -1090,9 +1092,7 @@ class TestsSensorsMotionOffEvent(unittest.TestCase):
             self.event.get_chart_values({"sensor": "hall", "lastupdate": 1, "duration": 12}),
             [{"field": "on", "value": False}],
         )
-        self.assertIsNone(
-            self.event.get_chart_values({"sensor": "hall", "lastupdate": 1, "duration": 12, "chartable": False})
-        )
+        self.assertIsNone(self.event.get_chart_values({"sensor": "hall", "lastupdate": 1, "duration": 12, "chartable": False}))
 
 
 class TestsSensorsContactUpdateEvent(unittest.TestCase):
@@ -1135,9 +1135,33 @@ class TestsSensorsContactCloseEvent(unittest.TestCase):
     def test_event_params(self):
         self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "duration", "chartable"])
         self.assertTrue(self.event.EVENT_CHARTABLE)
-        self.assertIsNone(
-            self.event.get_chart_values({"sensor": "porte", "lastupdate": 1, "duration": 12, "chartable": False})
-        )
+        self.assertIsNone(self.event.get_chart_values({"sensor": "porte", "lastupdate": 1, "duration": 12, "chartable": False}))
+
+
+class TestsSensorsImuUpdateEvent(unittest.TestCase):
+
+    def setUp(self):
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
+        self.session = session.TestSession(self)
+        self.event = self.session.setup_event(SensorsImuUpdateEvent)
+
+    def test_event_params(self):
+        self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "pitch", "roll", "vibration"])
+        self.assertTrue(self.event.EVENT_CHARTABLE)
+        self.assertCountEqual(self.event.EVENT_CHART_PARAMS, ["pitch", "roll", "vibration"])
+
+
+class TestsSensorsImuShockEvent(unittest.TestCase):
+
+    def setUp(self):
+        logging.basicConfig(level=LOG_LEVEL, format="%(asctime)s %(name)s:%(lineno)d %(levelname)s : %(message)s")
+        self.session = session.TestSession(self)
+        self.event = self.session.setup_event(SensorsImuShockEvent)
+
+    def test_event_params(self):
+        self.assertCountEqual(self.event.EVENT_PARAMS, ["sensor", "lastupdate", "magnitude", "chartable"])
+        self.assertTrue(self.event.EVENT_CHARTABLE)
+        self.assertIsNone(self.event.get_chart_values({"sensor": "boite", "lastupdate": 1, "magnitude": 2.5, "chartable": False}))
 
 
 if __name__ == "__main__":

@@ -41,6 +41,25 @@
         cl-note="<b>Opening sensor wiring</b><ol><li>Screw the <b>contact</b> on the door or window frame, and the <b>magnet</b> on the moving part, so they face each other when closed.</li><li>Connect the <b>black</b> cable from the contact to a <b>black GND</b> pin on the board below.</li><li>Connect the <b>yellow</b> cable from the contact to a free GPIO pin on the board below.</li><li>Select that same GPIO pin on the board.</li></ol>This sensor has no power cable. If the widget shows OPEN while the door or window is closed, enable inverted state after choosing the pin."
     ></config-note>
     <config-note
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.MPU6050"
+        cl-type="note"
+        cl-icon="information-outline"
+        cl-note="<b>MPU6050 installation</b><ol><li>Connect the <b>red</b> cable from <b>VCC</b> to a Raspberry Pi <b>3.3V</b> pin.</li><li>Connect the <b>black</b> cable from <b>GND</b> to a Raspberry Pi <b>GND</b> pin.</li><li>Connect the <b>blue</b> cable from <b>SCL</b> to Raspberry Pi <b>SCL</b>.</li><li>Connect the <b>yellow</b> cable from <b>SDA</b> to Raspberry Pi <b>SDA</b>.</li><li>Leave <b>XDA</b>, <b>XCL</b> and <b>INT</b> unconnected.</li><li>If the I2C driver is not installed, install it below, then reboot the Raspberry Pi.</li></ol>One MPU6050: leave <b>AD0</b> unconnected.<br>Two MPU6050 on the same wires: leave <b>AD0</b> unconnected on the first module, and connect <b>AD0</b> to a <b>3.3V</b> pin on the second. Cleep can then tell the two modules apart. Choose the matching module below."
+    ></config-note>
+    <config-basic
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.MPU6050 && !$ctrl.drivers.i2c"
+        cl-title="I2C driver is not installed"
+    >
+        <md-button class="md-raised md-accent" ng-click="$ctrl.gotoDriversPage()">
+            <cl-icon cl-icon="plus"></cl-icon>
+            Install driver
+        </md-button>
+    </config-basic>
+    <config-select
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.MPU6050 && $ctrl.drivers.i2c"
+        cl-title="Which MPU6050" cl-model="$ctrl.address" cl-options="$ctrl.addresses"
+    ></config-select>
+    <config-note
         ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.DHT22"
         cl-type="note"
         cl-icon="information-outline"
@@ -52,7 +71,7 @@
         update-device="$ctrl.updateDevice" types="$ctrl.TYPES" subtypes="$ctrl.SUBTYPES"
     ></config-sensor-onewire>
     <config-gpios-pins
-        ng-if="$ctrl.type && $ctrl.type.subtype !== $ctrl.SUBTYPES.ONEWIRE"
+        ng-if="$ctrl.type && $ctrl.type.subtype !== $ctrl.SUBTYPES.ONEWIRE && $ctrl.type.subtype !== $ctrl.SUBTYPES.MPU6050"
         cl-title="Configure sensor pins" selected-gpios="$ctrl.selectedGpios"
     ></config-gpios-pins>
     <config-switch
