@@ -4,16 +4,16 @@ angular
     template: `
     <config-basic cl-title="$ctrl.clTitle">
         <cl-app-img
-            ng-if="$ctrl.type.type === $ctrl.types.TEMPERATURE && $ctrl.type.subtype === $ctrl.subtypes.ONEWIRE"
-            cl-src="images/ds18b20.png" cl-height="200px"
+            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.ONEWIRE"
+            cl-src="images/ds18b20.png" cl-height="240px"
         ></cl-app-img>
         <cl-app-img
-            ng-if="$ctrl.type.type === $ctrl.types.MOTION && $ctrl.type.subtype === $ctrl.subtypes.GENERIC"
-            cl-src="images/pir_motion.png" cl-height="200px"
+            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.GENERIC"
+            cl-src="images/pir_motion.png" cl-height="240px"
         ></cl-app-img>
         <cl-app-img
-            ng-if="$ctrl.type.subtype === $ctrl.subtypes.DHT22"
-            cl-src="images/dht22.png" cl-height="200px"
+            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.DHT22"
+            cl-src="images/dht22.png" cl-height="240px"
         ></cl-app-img>
     </config-basic>
     `,
@@ -32,7 +32,6 @@ angular
     <config-basic cl-title="$ctrl.title" ng-if="!$ctrl.hasDriverInstalled">
         <md-button
             class="md-raised md-accent"
-            ng-disabled="$ctrl.installingDriver"
             ng-click="$ctrl.gotoDriversPage()"
         >
             <cl-icon cl-icon="plus"></cl-icon>
@@ -49,17 +48,16 @@ angular
     bindings: {
         drivers: '<',
         devices: '<',
-        installingDriver: '<',
+        onewire: '=',
         updateDevice: '<',
         types: '<',
         subtypes: '<',
     },
-    controller: function ($mdDialog, $location, sensorsService, toastService) {
+    controller: function ($location, sensorsService, toastService) {
         const ctrl = this;
         ctrl.hasDriverInstalled = false;
         ctrl.title = '';
         ctrl.onewires = [];
-        ctrl.onewire = undefined;
 
         ctrl.$onChanges = function (changes) {
             if (changes.drivers?.currentValue) {
@@ -75,17 +73,23 @@ angular
         ctrl.getOnewires = function () {
             sensorsService.getOnewires()
                 .then(function(resp) {
-                    const onewires = []
-                    for (const onewire of resp.data) {
-                        const disabled = ctrl.devices.some((device) => ctrl.__compareDevices);
+                    if (resp && resp.error) {
+                        return;
+                    }
+                    const onewires = [];
+                    for (const onewire of (resp.data || [])) {
+                        const disabled = (ctrl.devices || []).some(function(device) {
+                            return ctrl.__compareDevices(device, onewire);
+                        });
                         onewires.push({
                             label: onewire.device,
                             value: onewire,
-                            disabled,
+                            disabled: disabled,
                         });
                     }
                     ctrl.onewires = onewires;
-                    ctrl.onewire = ctrl.onewires[0];
+                    const firstFree = onewires.find(function(item) { return !item.disabled; });
+                    ctrl.onewire = firstFree ? firstFree.value : undefined;
 
                     if (!ctrl.onewires.length) {
                         toastService.info('No device detected. Please check connections or reboot raspberry if not already done.');
@@ -93,14 +97,14 @@ angular
                 });
         };
 
-        ctrl.__compareDevices = function (a, b) {
-            return a.type === ctrl.types.TEMPERATURE && a.subtype === ctrl.subtypes.ONEWIRE && a.device === b.device;
+        ctrl.__compareDevices = function (device, onewire) {
+            return device.type === ctrl.types.TEMPERATURE
+                && device.subtype === ctrl.subtypes.ONEWIRE
+                && device.device === onewire.device;
         };
 
         ctrl.gotoDriversPage = function () {
-            $mdDialog.cancel();
-            $location.url('/module/system?tab=drivers')
+            $location.url('/module/system?tab=drivers');
         };
     },
 });
-

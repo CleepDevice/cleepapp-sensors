@@ -108,11 +108,7 @@ class SensorOnewire(Sensor):
         ])
 
         # get 1wire gpio
-        gpio_resp = self.sensors.send_command(
-            "get_reserved_gpio", "gpios", {"usage": self.USAGE_ONEWIRE}
-        )
-        self.logger.debug("Get reserved gpio resp: %s", gpio_resp)
-        gpio_device = gpio_resp.data
+        gpio_device = self._get_reserved_onewire_gpio()
 
         # prepare sensor
         sensor_data = {
@@ -264,34 +260,101 @@ class SensorOnewire(Sensor):
             event["event"] == "system.driver.install"
             and event["params"]["drivername"] == "onewire"
             and event["params"]["installing"] is False
+            and event["params"].get("success") is True
         ):
             self.logger.debug('Process "onewire" driver install event')
-            # reserve onewire gpio
-            params = {
-                "name": "reserved_onewire",
-                "gpio": self.ONEWIRE_RESERVED_GPIO,
-                "usage": self.USAGE_ONEWIRE,
-            }
-            resp = self.sensors.send_command("reserve_gpio", "gpios", params)
-            self.logger.debug("Reserve gpio result: %s", resp)
+            self._reserve_onewire_gpio()
 
         elif (
             event["event"] == "system.driver.uninstall"
             and event["params"]["drivername"] == "onewire"
             and event["params"]["uninstalling"] is False
+            and event["params"].get("success") is True
         ):
             self.logger.debug('Process "onewire" driver uninstall event')
-            # free onewire gpio
-            resp = self.sensors.send_command(
-                "get_reserved_gpios", "gpios", {"usage": self.USAGE_ONEWIRE}
+            self._release_onewire_gpio()
+
+    def _on_start(self):
+        """
+        Reserve GPIO4 when the 1-Wire driver is already installed.
+        """
+        if self._driver_installed():
+            self._reserve_onewire_gpio()
+
+    def _driver_installed(self):
+        """
+        Return True when the onewire driver is installed.
+        """
+        try:
+            return self.onewire_driver.is_installed()
+        except Exception:
+            self.logger.exception("Unable to check onewire driver status")
+            return False
+
+    def _reserve_onewire_gpio(self):
+        """
+        Reserve GPIO4 for 1-Wire usage.
+
+        Returns:
+            bool: True if reservation succeeded
+        """
+        params = {
+            "name": "reserved_onewire",
+            "gpio": self.ONEWIRE_RESERVED_GPIO,
+            "usage": self.USAGE_ONEWIRE,
+        }
+        resp = self.sensors.send_command("reserve_gpio", "gpios", params)
+        self.logger.debug("Reserve gpio result: %s", resp)
+        if resp.error:
+            self.logger.error(
+                'Unable to reserve onewire gpio "%s": %s',
+                self.ONEWIRE_RESERVED_GPIO,
+                resp.message,
             )
-            self.logger.debug("Get_reserved_gpios response: %s", resp)
-            if not resp.error and resp.data and len(resp.data) > 0:
-                sensor = resp.data[0]
-                resp = self.sensors.send_command(
-                    "delete_gpio", "gpios", {"uuid": sensor["uuid"]}
-                )
-                self.logger.debug("Delete gpio result: %s", resp)
+            return False
+        return True
+
+    def _get_reserved_onewire_gpio(self):
+        """
+        Return the reserved 1-Wire gpio device.
+
+        Returns:
+            dict: reserved gpio device
+
+        Raises:
+            CommandError: if the reserved gpio cannot be read
+        """
+        resp = self.sensors.send_command(
+            "get_reserved_gpios", "gpios", {"usage": self.USAGE_ONEWIRE}
+        )
+        self.logger.debug("Get reserved gpios resp: %s", resp)
+        if resp.error:
+            raise CommandError(resp.message or "Unable to read reserved onewire gpio")
+        if not resp.data:
+            raise CommandError("Onewire GPIO is not reserved")
+        return resp.data[0]
+
+    def _release_onewire_gpio(self):
+        """
+        Free the reserved 1-Wire gpio after driver uninstall.
+        """
+        resp = self.sensors.send_command(
+            "get_reserved_gpios", "gpios", {"usage": self.USAGE_ONEWIRE}
+        )
+        self.logger.debug("Get_reserved_gpios response: %s", resp)
+        if resp.error:
+            self.logger.error("Unable to read reserved onewire gpio: %s", resp.message)
+            return
+        if not resp.data:
+            return
+
+        sensor = resp.data[0]
+        resp = self.sensors.send_command(
+            "delete_gpio", "gpios", {"device_uuid": sensor["uuid"]}
+        )
+        self.logger.debug("Delete gpio result: %s", resp)
+        if resp.error:
+            self.logger.error("Unable to free reserved onewire gpio: %s", resp.message)
 
     def _read_onewire_temperature(self, sensor):
         """
@@ -357,20 +420,25 @@ class SensorOnewire(Sensor):
         """
         # read values
         (temp_c, temp_f) = self._read_onewire_temperature(sensor)
+        if temp_c is None or temp_f is None:
+            self.logger.warning('No value returned by onewire sensor "%s"', sensor["name"])
+            return
 
         # update sensor
+        now = int(time.time())
         sensor["celsius"] = temp_c
         sensor["fahrenheit"] = temp_f
-        sensor["lastupdate"] = int(time.time())
+        sensor["lastupdate"] = now
         if not self.update_value(sensor):
             self.logger.error("Unable to update onewire device %s", sensor["uuid"])
+            return
 
         # and send event
         params = {
             "sensor": sensor["name"],
             "celsius": temp_c,
             "fahrenheit": temp_f,
-            "lastupdate": int(time.time()),
+            "lastupdate": now,
         }
         self.sensors_temperature_update.send(params=params, device_id=sensor["uuid"])
 

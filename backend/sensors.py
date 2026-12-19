@@ -2,10 +2,12 @@
 # -*- coding: utf-8 -*-
 
 import copy
-from cleep.exception import MissingParameter, InvalidParameter, CommandError
+
 from cleep.core import CleepModule
-from .sensormotiongeneric import SensorMotionGeneric
+from cleep.exception import CommandError, InvalidParameter, MissingParameter
+
 from .sensordht22 import SensorDht22
+from .sensormotiongeneric import SensorMotionGeneric
 from .sensoronewire import SensorOnewire
 
 __all__ = ["Sensors"]
@@ -21,21 +23,19 @@ class Sensors(CleepModule):
     """
 
     MODULE_AUTHOR = "Cleep"
-    MODULE_VERSION = "1.2.0"
+    MODULE_VERSION = "2.0.0"
     MODULE_CATEGORY = "APPLICATION"
     MODULE_DEPS = ["gpios"]
-    MODULE_DESCRIPTION = (
-        "Implements easily and quickly sensors like temperature, motion, light..."
-    )
+    MODULE_DESCRIPTION = "Read temperature, humidity and motion sensors"
     MODULE_LONGDESCRIPTION = (
-        "With this module you will be able to follow environment temperature, "
-        "detect some motion around your device, detect when light level is dim... "
-        "and trigger some action according to those stimuli."
+        "Follow environment temperature and humidity, and detect motion around the device.<br>"
+        "Supported sensors: DS18B20 (1-Wire), DHT22, and generic PIR / motion inputs.<br>"
+        "Depends on the <b>gpios</b> application."
     )
-    MODULE_TAGS = ["sensors", "temperature", "motion", "onewire", "1wire"]
-    MODULE_URLINFO = "https://github.com/tangb/cleepmod-sensors"
-    MODULE_URLHELP = None
-    MODULE_URLBUGS = "https://github.com/tangb/cleepmod-sensors/issues"
+    MODULE_TAGS = ["sensors", "temperature", "motion", "humidity", "onewire", "1wire"]
+    MODULE_URLINFO = "https://github.com/CleepDevice/cleepapp-sensors"
+    MODULE_URLHELP = "https://github.com/CleepDevice/cleepapp-sensors/wiki"
+    MODULE_URLBUGS = "https://github.com/CleepDevice/cleepapp-sensors/issues"
     MODULE_URLSITE = None
 
     MODULE_CONFIG_FILE = "sensors.conf"
@@ -107,16 +107,15 @@ class Sensors(CleepModule):
         methods = [
             method_name
             for method_name in dir(addon)
-            if method_name not in blacklist
-            and not method_name.startswith("_")
-            and callable(getattr(addon, method_name))
+            if method_name not in blacklist and not method_name.startswith("_") and callable(getattr(addon, method_name))
         ]
         self.logger.debug('Addon "%s" public methods: %s', addon.__class__.__name__, methods)
         for method_name in methods:
-            if hasattr(self, method_name): # pragma: no cover
+            if hasattr(self, method_name):  # pragma: no cover
                 self.logger.error(
                     'Public method "%s" from addon "%s" is already referenced. Please rename it',
-                    method_name, addon.__class__.__name__
+                    method_name,
+                    addon.__class__.__name__,
                 )
                 continue
             self.logger.debug('Register method "%s" from addon "%s"', method_name, addon.__class__.__name__)
@@ -132,6 +131,7 @@ class Sensors(CleepModule):
         # update addons
         for _, addon in self.addons_by_name.items():
             addon.raspi_gpios = self.raspi_gpios
+            addon._on_start()
 
         # launch tasks
         sensors = self.get_module_devices()
@@ -308,6 +308,27 @@ class Sensors(CleepModule):
                 }
             )
 
+    def _register_gpio(self, gpio):
+        """
+        Create a gpios device for a sensor pin.
+
+        A gpio with a usage is reserved so gpios does not configure or watch it.
+        """
+        if gpio.get("usage"):
+            self.logger.debug("reserve_gpio with: %s", gpio)
+            return self.send_command(
+                "reserve_gpio",
+                "gpios",
+                {
+                    "name": gpio.get("name"),
+                    "gpio": gpio.get("gpio"),
+                    "usage": gpio.get("usage"),
+                },
+            )
+
+        self.logger.debug("add_gpio with: %s", gpio)
+        return self.send_command("add_gpio", "gpios", self._fix_gpio_device(gpio))
+
     def _fix_gpio_device(self, gpio_device):
         """
         Replace uuid with device_uuid in gpio content
@@ -354,15 +375,16 @@ class Sensors(CleepModule):
         gpio_devices = []
         try:
             self.logger.debug('Addon "%s" add with data: %s', addon.__class__.__name__, data)
-            (gpios, sensors) = addon.add(data).values()
-            if not isinstance(gpios, list) or not isinstance(sensors, list): # pragma: no cover
+            added = addon.add(data)
+            gpios = added["gpios"]
+            sensors = added["sensors"]
+            if not isinstance(gpios, list) or not isinstance(sensors, list):  # pragma: no cover
                 raise TypeError("Invalid gpios or sensors type. Must be a list")
 
             # add gpios
             self.logger.debug("Gpios: %s", gpios)
             for gpio in gpios:
-                self.logger.debug("add_gpio with: %s", gpio)
-                resp_gpio = self.send_command("add_gpio", "gpios", self._fix_gpio_device(gpio))
+                resp_gpio = self._register_gpio(gpio)
                 if resp_gpio.error:
                     raise CommandError(resp_gpio.message)
                 gpio_devices.append(resp_gpio.data)
@@ -385,9 +407,7 @@ class Sensors(CleepModule):
             return sensor_devices
 
         except Exception as error:
-            self.logger.exception(
-                'Error occured adding sensor "%s-%s": %s', sensor_type, sensor_subtype, data
-            )
+            self.logger.exception('Error occured adding sensor "%s-%s": %s', sensor_type, sensor_subtype, data)
 
             # undo saved gpios
             for gpio in gpio_devices:
@@ -397,7 +417,7 @@ class Sensors(CleepModule):
             for sensor in sensor_devices:
                 self._delete_device(sensor["uuid"])
 
-            raise CommandError("Error occured adding sensor") from error
+            self._reraise_sensor_error(error, "Error occured adding sensor")
 
     def delete_sensor(self, sensor_uuid):
         """
@@ -423,9 +443,12 @@ class Sensors(CleepModule):
         try:
             # stop task
             self._stop_sensor_task(sensor)
+            addon._reset_task(sensor)
 
-            (gpios, sensors) = addon.delete(sensor).values()
-            if not isinstance(gpios, list) or not isinstance(sensors, list): # pragma: no cover
+            deleted = addon.delete(sensor)
+            gpios = deleted["gpios"]
+            sensors = deleted["sensors"]
+            if not isinstance(gpios, list) or not isinstance(sensors, list):  # pragma: no cover
                 raise TypeError("Invalid gpios or sensors type. Must be a list")
 
             # unconfigure gpios
@@ -433,9 +456,7 @@ class Sensors(CleepModule):
             for gpio in gpios:
                 # is a reserved gpio
                 self.logger.debug('is_reserved_gpio for gpio "%s"', gpio)
-                resp = self.send_command(
-                    "is_reserved_gpio", "gpios", {"gpio": gpio["uuid"]}
-                )
+                resp = self.send_command("is_reserved_gpio", "gpios", {"gpio": gpio["gpio"]})
                 self.logger.debug("is_reserved_gpio: %s", resp)
                 if resp.error:
                     raise CommandError(resp.message)
@@ -443,30 +464,22 @@ class Sensors(CleepModule):
 
                 # check if we can delete gpio
                 delete_gpio = True
-                if reserved_gpio:
-                    # reserved gpio, don't delete it
+                if reserved_gpio and not addon.RELEASE_RESERVED_GPIO:
+                    # shared reservation, for example onewire GPIO4
                     delete_gpio = False
                 elif self._get_gpio_uses(gpio["gpio"]) > 1:
                     # another device is using gpio, do not delete it in gpio module
-                    self.logger.info(
-                        "More than one sensor is using gpio, disable gpio deletion"
-                    )
+                    self.logger.info("More than one sensor is using gpio, disable gpio deletion")
                     delete_gpio = False
 
                 # delete device in gpio module
                 if delete_gpio:
-                    self.logger.debug(
-                        'Delete gpio "%s" from gpios module', gpio["uuid"]
-                    )
-                    resp = self.send_command(
-                        "delete_gpio", "gpios", {"device_uuid": gpio["uuid"]}
-                    )
+                    self.logger.debug('Delete gpio "%s" from gpios module', gpio["uuid"])
+                    resp = self.send_command("delete_gpio", "gpios", {"device_uuid": gpio["uuid"]})
                     if resp.error:
                         self.logger.warning("Gpio can't be deleted: %s", resp.error)
                 else:
-                    self.logger.debug(
-                        "Gpio device not deleted because other sensor is using it"
-                    )
+                    self.logger.debug("Gpio device not deleted because other sensor is using it")
 
             # delete sensors
             for sensor in sensors:
@@ -477,7 +490,7 @@ class Sensors(CleepModule):
 
         except Exception as error:
             self.logger.exception('Error occured deleting sensor "%s":', sensor_uuid)
-            raise CommandError("Error deleting sensor") from error
+            self._reraise_sensor_error(error, "Error deleting sensor")
 
     def update_sensor(self, sensor_uuid, data):
         """
@@ -514,8 +527,10 @@ class Sensors(CleepModule):
         gpio_devices = []
         try:
             # prepare data mixing all params from all sensors
-            (gpios, sensors) = addon.update(sensor, data).values()
-            if not isinstance(gpios, list) or not isinstance(sensors, list): # pragma: no cover
+            updated = addon.update(sensor, data)
+            gpios = updated["gpios"]
+            sensors = updated["sensors"]
+            if not isinstance(gpios, list) or not isinstance(sensors, list):  # pragma: no cover
                 raise TypeError("Invalid gpios or sensors type. Must be a list")
 
             # update gpios
@@ -531,19 +546,28 @@ class Sensors(CleepModule):
                     raise CommandError("Unable to update sensor")
                 sensor_devices.append(sensor)
 
-            # restart sensor task
-            task = addon.get_task(sensor)
+            # restart only this physical sensor task so a new interval takes effect
+            updated_devices = sensor_devices or [sensor]
+            updated_sensor = updated_devices[0]
+            self._stop_sensor_task(sensor)
+            addon._reset_task(sensor)
+            task = addon.get_task(updated_sensor)
             if task:
-                self._stop_sensor_task(sensor)
-                self._start_sensor_task(task, [sensor])
+                self._start_sensor_task(task, updated_devices)
 
             return sensor_devices
 
         except Exception as error:
-            self.logger.exception(
-                'Error occured updating sensor "%s": %s', sensor_uuid, data
-            )
-            raise CommandError("Error updating sensor") from error
+            self.logger.exception('Error occured updating sensor "%s": %s', sensor_uuid, data)
+            self._reraise_sensor_error(error, "Error updating sensor")
+
+    def _reraise_sensor_error(self, error, fallback):
+        """
+        Keep the original command error message whenever possible.
+        """
+        if isinstance(error, (MissingParameter, InvalidParameter, CommandError)):
+            raise error
+        raise CommandError(str(error) or fallback) from error
 
     def _start_sensor_task(self, task, sensors):
         """
@@ -564,7 +588,14 @@ class Sensors(CleepModule):
             self._tasks_by_device_uuid[sensor["uuid"]] = task
             sensor_name = sensor["name"]
         self.logger.debug('Start task for sensor "%s" [%s]', sensor_name, id(task))
+        if task.is_running() is True:
+            return
         task.start()
+
+        sensor = sensors[0]
+        addon = self._get_addon(sensor.get("type"), sensor.get("subtype"))
+        if addon:
+            addon._on_task_started(sensors)
 
     def _stop_sensor_task(self, sensor):
         """
@@ -576,7 +607,7 @@ class Sensors(CleepModule):
         """
         # search for task
         task = None
-        for (device_uuid, device_task) in self._tasks_by_device_uuid.items():
+        for device_uuid, device_task in self._tasks_by_device_uuid.items():
             if device_uuid == sensor["uuid"]:
                 task = device_task
                 break
@@ -592,4 +623,3 @@ class Sensors(CleepModule):
         for device_uuid in list(self._tasks_by_device_uuid.keys()):
             if not self._tasks_by_device_uuid[device_uuid].is_running():
                 del self._tasks_by_device_uuid[device_uuid]
-

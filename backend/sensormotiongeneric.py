@@ -24,6 +24,7 @@ class SensorMotionGeneric(Sensor):
         Sensor.__init__(self, sensors)
 
         # events
+        self.sensors_motion_update = self._get_event("sensors.motion.update")
         self.sensors_motion_on = self._get_event("sensors.motion.on")
         self.sensors_motion_off = self._get_event("sensors.motion.off")
 
@@ -193,9 +194,13 @@ class SensorMotionGeneric(Sensor):
             sensor["on"] = True
             self.update_value(sensor)
 
-            # new motion event
+            # chartable state, then the subscriber event
+            self.sensors_motion_update.send(
+                params={"sensor": sensor["name"], "lastupdate": now, "on": True},
+                device_id=sensor["uuid"],
+            )
             self.sensors_motion_on.send(
-                params={"sensor": sensor["name"], "lastupdate": now},
+                params={"sensor": sensor["name"], "lastupdate": now, "chartable": False},
                 device_id=sensor["uuid"],
             )
 
@@ -209,12 +214,17 @@ class SensorMotionGeneric(Sensor):
             sensor["lastduration"] = event["params"]["duration"]
             self.update_value(sensor)
 
-            # new motion event
+            # chartable state, then the subscriber event
+            self.sensors_motion_update.send(
+                params={"sensor": sensor["name"], "lastupdate": now, "on": False},
+                device_id=sensor["uuid"],
+            )
             self.sensors_motion_off.send(
                 params={
                     "sensor": sensor["name"],
                     "duration": sensor["lastduration"],
                     "lastupdate": now,
+                    "chartable": False,
                 },
                 device_id=sensor["uuid"],
             )

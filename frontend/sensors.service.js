@@ -73,6 +73,7 @@ function($q, $rootScope, rpcService, cleepService) {
             if (cleepService.devices[i].uuid === uuid) {
                 cleepService.devices[i].lastupdate = params.lastupdate;
                 cleepService.devices[i].on = false;
+                cleepService.devices[i].lastduration = params.duration;
                 cleepService.devices[i].__widget.mdcolors = '{background:"default-primary-300"}';
                 break;
             }
@@ -100,6 +101,21 @@ function($q, $rootScope, rpcService, cleepService) {
         for (var i=0; i<cleepService.devices.length; i++) {   
             if (cleepService.devices[i].uuid===uuid) {
                 cleepService.devices[i].lastupdate = params.lastupdate;
+                cleepService.devices[i].humidity = params.humidity;
+                break;
+            }
+        }
+    });
+
+    /**
+     * Catch DHT22 events
+     */
+    $rootScope.$on('sensors.dht22.update', function(event, uuid, params) {
+        for (var i=0; i<cleepService.devices.length; i++) {
+            if (cleepService.devices[i].uuid===uuid) {
+                cleepService.devices[i].lastupdate = params.lastupdate;
+                cleepService.devices[i].celsius = params.celsius;
+                cleepService.devices[i].fahrenheit = params.fahrenheit;
                 cleepService.devices[i].humidity = params.humidity;
                 break;
             }

@@ -1,0 +1,6 @@
+/* Keep list row icons aligned with form rows.
+   Core .config-list-item sets horizontal padding to 0, while .config-item uses 8px. */
+.module-padding .config-list-item {
+    padding-left: 8px;
+    padding-right: 8px;
+}

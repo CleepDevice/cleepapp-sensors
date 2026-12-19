@@ -1,8 +1,79 @@
-<div layout="column" ng-cloak layout-padding>
+<div layout="column" class="module-padding" ng-cloak>
 
+    <config-section
+        cl-title="Sensors" cl-icon="chip"
+    ></config-section>
     <config-list
-        cl-items="$ctrl.sensors" cl-empty="No sensors configured, click on + button on page bottom"
+        cl-items="$ctrl.sensors" cl-empty="No sensors configured"
     ></config-list>
 
-</div>
+    <config-section
+        id="sensor-form"
+        cl-title="{{ $ctrl.updateDevice ? 'Update sensor' : 'Add new sensor' }}"
+        cl-icon="{{ $ctrl.updateDevice ? 'pencil' : 'plus' }}"
+    ></config-section>
+    <config-text
+        cl-title="Sensor name" cl-required="true" cl-model="$ctrl.name"
+        cl-placeholder="Sensor name"
+    ></config-text>
+    <config-select
+        cl-title="Sensor type" cl-options="$ctrl.types" cl-model="$ctrl.typeKey" cl-disabled="$ctrl.updateDevice" cl-change="$ctrl.onSensorTypeChanged(value)"
+    ></config-select>
+    <config-sensor-img
+        cl-title="Sensor connection wiring" type="$ctrl.type" types="$ctrl.TYPES" subtypes="$ctrl.SUBTYPES"
+    ></config-sensor-img>
+    <config-note
+        ng-if="$ctrl.type && $ctrl.type.type === $ctrl.TYPES.MOTION"
+        cl-type="note"
+        cl-icon="information-outline"
+        cl-note="<b>Motion sensor wiring</b><ol><li>Connect the <b>red</b> cable from the sensor <b>5V</b> pin to a <b>red 5V</b> pin on the board below. These pins are marked <b>5</b>.</li><li>Connect the <b>black</b> cable from the sensor <b>GND</b> pin to a <b>black GND</b> pin on the board below.</li><li>Connect the <b>yellow</b> cable from the sensor <b>GPIO</b> pin to a free GPIO pin on the board below.</li><li>Select that same GPIO pin on the board.</li></ol>If the sensor stays ON while nothing moves, enable inverted state after choosing the pin.<br><br>Some PIR sensors have potentiometers for detection range and for how long the output stays ON after a movement. Some versions also have a jumper that restarts this delay while movement continues. Cleep follows the GPIO state, so a longer hardware delay keeps the sensor ON for that duration. These settings are on the sensor itself."
+    ></config-note>
+    <config-note
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.ONEWIRE"
+        cl-type="note"
+        cl-icon="information-outline"
+        cl-note="<b>DS18B20 installation</b><ol><li>Connect the <b>black</b> cable from the sensor <b>GND</b> pin to a Raspberry Pi <b>GND</b> pin.</li><li>Connect the <b>red</b> cable from the sensor power pin to a Raspberry Pi <b>3.3V</b> pin.</li><li>Connect the <b>yellow</b> cable from the sensor <b>GPIO</b> pin to Raspberry Pi <b>GPIO4</b>.</li><li>Place a <b>4.7 kΩ</b> resistor between the yellow data cable and the red 3.3V cable, as shown on the diagram.</li><li>If the onewire driver is not installed, install it below, then reboot the Raspberry Pi.</li><li>Scan the onewire bus and select the detected device.</li></ol>Several DS18B20 sensors can share the same GPIO4 bus and the same pull-up resistor. GPIO4 is reserved for 1-Wire protocol. To install several sensors, connect all GND wires together to a Raspberry Pi GND pin, all power wires together to the same 3.3V pin, and all data wires together to GPIO4. Use a single 4.7 kΩ resistor for the whole bus. Then scan the bus and add each detected sensor."
+    ></config-note>
+    <config-note
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.DHT22"
+        cl-type="note"
+        cl-icon="information-outline"
+        cl-note="<b>DHT22 installation</b><ol><li>Connect the <b>red</b> cable from the sensor <b>3.3V</b> pin to a <b>red 3.3V</b> pin on the board below. These pins are marked <b>3.3</b>.</li><li>Connect the <b>black</b> cable from the sensor <b>GND</b> pin to a <b>black GND</b> pin on the board below.</li><li>Connect the <b>yellow</b> cable from the sensor <b>GPIO</b> pin to a free GPIO pin on the board below.</li><li>Select that same GPIO pin on the board.</li></ol>Each DHT22 needs its own GPIO pin."
+    ></config-note>
+    <config-sensor-onewire
+        ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.SUBTYPES.ONEWIRE"
+        drivers="$ctrl.drivers" devices="$ctrl.devices" onewire="$ctrl.onewire"
+        update-device="$ctrl.updateDevice" types="$ctrl.TYPES" subtypes="$ctrl.SUBTYPES"
+    ></config-sensor-onewire>
+    <config-gpios-pins
+        ng-if="$ctrl.type && $ctrl.type.subtype !== $ctrl.SUBTYPES.ONEWIRE"
+        cl-title="Configure sensor pins" readonly="$ctrl.updateDevice" selected-gpios="$ctrl.selectedGpios"
+    ></config-gpios-pins>
+    <config-switch
+        ng-if="$ctrl.type && $ctrl.type.type === $ctrl.TYPES.MOTION"
+        cl-title="State is inverted ?"
+        cl-subtitle="Enable this if the sensor stays ON while nothing moves"
+        cl-model="$ctrl.inverted"
+    ></config-switch>
 
+    <config-select
+        ng-if="$ctrl.type && ($ctrl.type.type === $ctrl.TYPES.TEMPERATURE || $ctrl.type.type === $ctrl.TYPES.DHT22)"
+        cl-title="Interval" cl-model="$ctrl.interval" cl-options="$ctrl.intervals"
+    ></config-select>
+    <config-number
+        ng-if="$ctrl.type && ($ctrl.type.type === $ctrl.TYPES.TEMPERATURE || $ctrl.type.type === $ctrl.TYPES.DHT22)"
+        cl-title="Temperature offset (°C)" cl-model="$ctrl.offset"
+    ></config-number>
+
+    <config-button
+        ng-if="!$ctrl.updateDevice"
+        cl-icon="" cl-btn-icon="plus" cl-btn-label="Add sensor"
+        cl-click="$ctrl.addSensor()"
+    ></config-button>
+    <config-buttons
+        ng-if="$ctrl.updateDevice"
+        cl-icon=""
+        cl-buttons="$ctrl.editButtons"
+    ></config-buttons>
+
+</div>

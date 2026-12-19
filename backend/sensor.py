@@ -11,6 +11,9 @@ class Sensor:
      - SUBTYPE (string): name of subtype. Usually name of sensor type (dht, onewire...)
     """
 
+    # Reserved GPIOs stay allocated after sensor deletion unless the addon owns that reservation.
+    RELEASE_RESERVED_GPIO = False
+
     def __init__(self, sensors):
         """
         Constructor
@@ -25,7 +28,7 @@ class Sensor:
         self.raspi_gpios = {}
         self.drivers = {}
         self.cleep_filesystem = sensors.cleep_filesystem
-        self.__task = None
+        self.__tasks = {}
         self._check_parameters = sensors._check_parameters
 
         # trick to avoid pylint errors about protected function access
@@ -157,9 +160,7 @@ class Sensor:
                 }
 
         """
-        raise NotImplementedError(
-            f'Function "update" must be implemented in "{self.__class__.__name__}"'
-        )
+        raise NotImplementedError(f'Function "update" must be implemented in "{self.__class__.__name__}"')
 
     def add(self, params):  # pragma: no cover
         """
@@ -184,9 +185,7 @@ class Sensor:
                 }
 
         """
-        raise NotImplementedError(
-            f'Function "add" must be implemented in "{self.__class__.__name__}"'
-        )
+        raise NotImplementedError(f'Function "add" must be implemented in "{self.__class__.__name__}"')
 
     def delete(self, sensor):
         """
@@ -211,6 +210,27 @@ class Sensor:
             ],
         }
 
+    def _task_key(self, sensor):
+        """
+        Return the cache key for a physical sensor.
+
+        One Cleep device usually maps to one sensor. Addons that expose several
+        devices for the same hardware must override this method.
+        """
+        return sensor.get("uuid")
+
+    def _reset_task(self, sensor=None):
+        """
+        Drop cached task(s) so the next get_task() rebuilds them.
+
+        Args:
+            sensor (dict): sensor whose task must be dropped. If None, drop every task.
+        """
+        if sensor is None:
+            self.__tasks = {}
+            return
+        self.__tasks.pop(self._task_key(sensor), None)
+
     def get_task(self, sensor):
         """
         Prepare specific sensor task
@@ -221,11 +241,14 @@ class Sensor:
         Returns:
             Task: task instance that will be launched by sensors instance or None if no task needed
         """
-        # instanciate singleton
-        if self.__task is None:
-            self.__task = self._get_task(sensor)
+        if not sensor:
+            return self._get_task(sensor)
 
-        return self.__task
+        key = self._task_key(sensor)
+        if key not in self.__tasks:
+            self.__tasks[key] = self._get_task(sensor)
+
+        return self.__tasks[key]
 
     def _get_task(self, sensor):  # pragma: no cover
         """
@@ -237,9 +260,7 @@ class Sensor:
         Returns:
             Task: task instance that will be launched by sensors instance or None if no task needed
         """
-        raise NotImplementedError(
-            f'Function "get_task" must be implemented in "{self.__class__.__name__}"'
-        )
+        raise NotImplementedError(f'Function "get_task" must be implemented in "{self.__class__.__name__}"')
 
     def process_event(self, event, sensor):  # pragma: no cover
         """
@@ -248,5 +269,20 @@ class Sensor:
         Args:
             event (MessageRequest): event
             sensor (dict): sensor data
+        """
+        return
+
+    def _on_start(self):
+        """
+        Addon hook called when the sensors module starts.
+        """
+        return
+
+    def _on_task_started(self, sensors):
+        """
+        Addon hook called after a sensor task has just been started.
+
+        Args:
+            sensors (list): sensors attached to the started task
         """
         return

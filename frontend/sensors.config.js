@@ -1,9 +1,9 @@
 angular
 .module('Cleep')
-.directive('sensorsConfigComponent', ['$rootScope', 'toastService', 'cleepService', 'sensorsService', 'confirmService', '$mdDialog', '$filter',
-function($rootScope, toast, cleepService, sensorsService, confirm, $mdDialog, $filter) {
+.directive('sensorsConfigComponent', ['$rootScope', 'toastService', 'cleepService', 'sensorsService', 'confirmService', '$filter', '$timeout',
+function($rootScope, toast, cleepService, sensorsService, confirm, $filter, $timeout) {
 
-    var sensorsController = [function() {
+    var sensorsController = ['$scope', function($scope) {
         var self = this;
         self.drivers = {};
         self.devices = cleepService.devices;
@@ -11,7 +11,7 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $mdDialog, $f
         self.selectedGpios = [];
         self.inverted = false;
         self.onewires = [];
-        self.onewire = '';
+        self.onewire = undefined;
         self.intervals = [
             { label:'5 minutes', value: 300 },
             { label:'15 minutes', value: 900 },
@@ -20,16 +20,12 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $mdDialog, $f
         ];
         self.interval = self.intervals[1].value;
         self.offset = 0;
-        self.offsetUnits = [
-            { label:'Celsius', value: 'celsius' },
-            { label:'Fahrenheit', value: 'fahrenheit' },
-        ];
-        self.offsetUnit = self.offsetUnits[0].value;
+        self.offsetUnit = 'celsius';
         self.TYPES = {
             MULTI: 'multi',
             MOTION: 'motion',
             TEMPERATURE: 'temperature',
-            HUMIDITY: 'humidity',
+            DHT22: 'dht22',
         };
         self.SUBTYPES = {
             GENERIC: 'generic',
@@ -37,95 +33,109 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $mdDialog, $f
             DHT22: 'dht22',
         };
         self.type = null;
+        self.typeKey = null;
         self.sensors = [];
+        self.types = [];
         self.updateDevice = false;
+        self.editingUuid = null;
+        self.editButtons = [
+            { label: 'Cancel', click: function() { self.cancelEdit(); } },
+            { label: 'Update sensor', icon: 'pencil', click: function() { self.updateSensor(); } },
+        ];
+        self._unsubscribers = [];
 
-        self._searchSensorsByName = function(name) {
-            founds = [];
-
-            for (var i=0; i<self.devices.length; i++) {
-                if (self.devices[i].module==='sensors' && self.devices[i].name==name) {
-                    founds.push(self.devices[i]);
+        self._typeFromKey = function(key) {
+            for (const item of self.types) {
+                if (item.value === key) {
+                    return { type: item.sensorType, subtype: item.subtype };
                 }
             }
 
-            return founds;
+            if (!self.types[0]) {
+                return null;
+            }
+            console.error('No sensor type found, return default value');
+            return { type: self.types[0].sensorType, subtype: self.types[0].subtype };
         };
 
         self._getSensorType = function(sensor) {
-            for( var type of self.types ) {
-                if (type.value.type===sensor.type && type.value.subtype===sensor.subtype) {
-                    // strict type found
-                    return type.value;
-                } else if (type.value.subtype===self.SUBTYPES.DHT22) {
-                    // multi sensor DHT22
-                    return type.value;
+            for (const item of self.types) {
+                if (item.sensorType === sensor.type && item.subtype === sensor.subtype) {
+                    return { type: item.sensorType, subtype: item.subtype };
                 }
             }
 
-            // type not found, return default one
             console.error('No sensor type found, return default value');
-            return self.types[0].value;
+            return self.types[0] ? { type: self.types[0].sensorType, subtype: self.types[0].subtype } : null;
+        };
+
+        self._setTypeKey = function(key) {
+            self.typeKey = key;
+            self.type = self._typeFromKey(key);
+        };
+
+        self._refreshGpios = function() {
+            $rootScope.$broadcast('refresh-gpios');
         };
 
         self._resetEditorValues = function() {
-            self.name = ''; 
+            self.name = '';
             self.inverted = false;
-            self.type = self.types[0].value;
+            self.updateDevice = false;
+            self.editingUuid = null;
+            self._setTypeKey(self.types[0] ? self.types[0].value : null);
             self.onSensorTypeChanged();
             self.interval = self.intervals[1].value;
             self.offset = 0;
-            self.offsetUnit = self.offsetUnits[0].value;
+            self.offsetUnit = 'celsius';
             self.onewires = [];
-            self.onewire = '';
+            self.onewire = undefined;
+            self._refreshGpios();
         };
 
-        self.closeDialog = function(force=false) {
-            if (force === true) {
-                $mdDialog.cancel();
-            } else if (self.name.length === 0) {
-                toast.error('All fields are required');
-            } else {   
-                $mdDialog.hide();
-            }   
+        self._validateSensorForm = function() {
+            if (!self.name || !self.name.length) {
+                toast.error('Please fill the sensor name');
+                return false;
+            }
+            if (!self.updateDevice && self.type && self.type.subtype === self.SUBTYPES.ONEWIRE) {
+                if (!self.onewire || !self.onewire.device) {
+                    toast.error('Please scan and select an onewire device');
+                    return false;
+                }
+            } else if (!self.updateDevice && (!self.selectedGpios[0] || !self.selectedGpios[0].gpio)) {
+                toast.error('Please select a gpio pin');
+                return false;
+            }
+            return true;
         };
 
-        self.cancelDialog = function() {
-            $mdDialog.cancel();
-        };  
-
-        self._openDialog = function(updateDevice) {
-            self.updateDevice = updateDevice;
-            return $mdDialog.show({
-                controller: function() { return self },
-                controllerAs: '$ctrl',
-                templateUrl: 'sensor.dialog.html',
-                parent: angular.element(document.body),
-                clickOutsideToClose: false,
-                fullscreen: true,
-            });
+        self.cancelEdit = function() {
+            self._resetEditorValues();
         };
 
-        self.onSensorTypeChanged = function() {
-            // based on type
-            switch (self.type.type) {
-                case self.TYPES.MOTION:
-                case self.SUBTYPES.GENERIC:
-                    // single pin
-                    self.selectedGpios = [{'gpio':null, 'label':'gpio'}];
-                    return;
+        self.onSensorTypeChanged = function(key) {
+            if (key) {
+                self.typeKey = key;
+            }
+            self.type = self._typeFromKey(self.typeKey);
+            if (self.updateDevice) {
+                return;
+            }
+            if (!self.type) {
+                self.selectedGpios = [];
+                return;
             }
 
-            // based on subtype
-            switch (self.type.subtype) {
-                case self.SUBTYPES.DHT22:
-                    // single pin
-                    self.selectedGpios = [{'gpio':null, 'label':'gpio'}];
-                    return;
+            if (self.type.subtype === self.SUBTYPES.ONEWIRE) {
+                self.selectedGpios = [];
+                return;
             }
+
+            self.selectedGpios = [{'gpio':null, 'label':'gpio'}];
         };
 
-        self.getSensorData = function(type, subtype, update) {
+        self.getSensorData = function(update) {
             var data = {};
             if (self.type.type === self.TYPES.MOTION) {
                 data = {
@@ -152,179 +162,204 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $mdDialog, $f
                 };
             }
 
-            // if update remove gpio that cannot be modified
-            if (update && (pos=Object.keys(data).indexOf('gpio')) !== -1) {
+            if (update && Object.prototype.hasOwnProperty.call(data, 'gpio')) {
                 delete data.gpio;
             }
 
             return data;
         };
 
-        self.openAddDialog = function() {
-            self._resetEditorValues();
-            self._openDialog(false)
-                .then(function(resp) {
-                    const sensorData = self.getSensorData(self.type.type, self.type.subtype, false);
-                    return sensorsService.addSensor(self.type.type, self.type.subtype, sensorData);
-                })
-                .then(function() {
-                    return cleepService.reloadDevices();
-                })
-                .then(function() {
-                    toast.success('Sensor added');
-                })
-                .finally(function() {
-                    self._resetEditorValues();
+        self.addSensor = function() {
+            if (!self._validateSensorForm()) {
+                return;
+            }
+            const sensorData = self.getSensorData(false);
+            sensorsService.addSensor(self.type.type, self.type.subtype, sensorData)
+                .then(function(response) {
+                    if (response && response.error) {
+                        return;
+                    }
+                    return cleepService.reloadDevices().then(function() {
+                        toast.success('Sensor added');
+                        self._resetEditorValues();
+                        self._refreshGpios();
+                    });
                 });
         };
 
         self._fillEditorValues = function(device) {
             self.name = device.name;
             self.type = self._getSensorType(device);
+            self.typeKey = self.type ? self.type.subtype : null;
+            if (!self.type) {
+                return;
+            }
 
-            // subtypes first!
             if (self.type.subtype === self.SUBTYPES.DHT22) {
-                // need to know all dht22 sensors
-                founds = self._searchSensorsByName(device.name);
                 self.selectedGpios = [{gpio:device.gpios[0].gpio, label:'gpio'}];
                 self.interval = device.interval;
-                if (founds.length === 2) {
-                    self.offset = founds[0].type === self.TYPES.TEMPERATURE ? founds[0].offset : founds[1].offset;
-                    self.offsetUnit = founds[0].type === self.TYPES.TEMPERATURE ? founds[0].offsetunit : founds[1].offsetunit;
-                } else if (founds.length === 1 && founds.type === self.TYPES.TEMPERATURE) {
-                    self.offset = founds[0].offset;
-                    self.offsetUnit = founds[0].offsetunit;
-                } else {
-                    self.offset = 0;
-                    self.offsetUnit = 'celsius';
-                }
+                self.offset = device.offset;
+                self.offsetUnit = 'celsius';
             } else if (self.type.type === self.TYPES.MOTION) {
                 self.selectedGpios = [{gpio:device.gpios[0].gpio, label:'gpio'}];
                 self.inverted = device.inverted;
+            } else if (self.type.subtype === self.SUBTYPES.ONEWIRE) {
+                self.selectedGpios = [];
+                self.onewire = { device: device.device, path: device.path };
+                self.interval = device.interval;
+                self.offset = device.offset;
+                self.offsetUnit = 'celsius';
             } else if (self.type.type === self.TYPES.TEMPERATURE) {
                 self.selectedGpios = [{gpio:device.gpios[0].gpio, label:'gpio'}];
                 self.interval = device.interval;
                 self.offset = device.offset;
-                self.offsetUnit = device.offsetunit;
-            } else if (self.type.type === self.TYPES.HUMIDITY) {
-                self.selectedGpios = [{gpio:device.gpios[0].gpio, label:'gpio'}];
-                self.interval = device.interval;
+                self.offsetUnit = 'celsius';
             }
-
         };
 
-        self.openUpdateDialog = function(device) {
-            self._fillEditorValues(device);
+        self._scrollToForm = function() {
+            $timeout(function() {
+                const form = document.getElementById('sensor-form');
+                if (form) {
+                    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        };
 
-            // open dialog
-            self._openDialog(true)
-                .then(function() {
-                    const sensorData = self.getSensorData(self.type.type, self.type.subtype, true);
-                    return sensorsService.updateSensor(device.uuid, sensorData);
-                })
-                .then(function() {
-                    return cleepService.reloadDevices();
-                })
-                .then(function() {
-                    toast.success('Sensor updated');
-                }) 
-                .finally(function() {
-                    self._resetEditorValues();
-                }); 
-        }; 
+        self.openUpdateForm = function(device) {
+            self.updateDevice = true;
+            self.editingUuid = device.uuid;
+            self._fillEditorValues(device);
+            self._scrollToForm();
+        };
+
+        self.updateSensor = function() {
+            if (!self._validateSensorForm() || !self.editingUuid) {
+                return;
+            }
+            const sensorData = self.getSensorData(true);
+            sensorsService.updateSensor(self.editingUuid, sensorData)
+                .then(function(response) {
+                    if (response && response.error) {
+                        return;
+                    }
+                    return cleepService.reloadDevices().then(function() {
+                        toast.success('Sensor updated');
+                        self._resetEditorValues();
+                        self._refreshGpios();
+                    });
+                });
+        };
 
         self.openDeleteDialog = function(device) {
             confirm.open('Delete sensor?', 'All sensor data will be deleted and you will not be able to restore it!', 'Delete')
                 .then(function() {
                     return sensorsService.deleteSensor(device.uuid);
                 })
-                .then(function() {
-                    return cleepService.reloadDevices();
+                .then(function(response) {
+                    if (response && response.error) {
+                        return;
+                    }
+                    return cleepService.reloadDevices().then(function() {
+                        toast.success('Sensor deleted');
+                        if (self.editingUuid === device.uuid) {
+                            self._resetEditorValues();
+                        }
+                        self._refreshGpios();
+                    });
                 })
-                .then(function() {
-                    toast.success('Sensor deleted');
-                }); 
+                .catch(angular.noop);
         };
-
-        // TODO handle driver install event
-        
 
         self.capitalize = function(str) {
             return str.charAt(0).toUpperCase() + str.slice(1);
         };
 
-        self.onInit = function() {
+        self.$onInit = function() {
             cleepService.getModuleConfig('sensors')
                 .then(function(config) {
                     self.drivers = config.drivers;
                     var types = [];
+                    var typeLabels = {
+                        generic: 'Motion sensor',
+                        onewire: 'DS18B20 temperature',
+                        dht22: 'DHT22 temperature + humidity',
+                    };
                     for (const addon in config.sensorstypes) {
+                        var addonTypes = config.sensorstypes[addon].types;
+                        var subtype = config.sensorstypes[addon].subtype;
                         types.push({
-                            label: self.capitalize(config.sensorstypes[addon].subtype) + ': ' + config.sensorstypes[addon].types.join('+'),
-                            value: {
-                                type: config.sensorstypes[addon].types[0],
-                                subtype: config.sensorstypes[addon].subtype,
-                            }
+                            label: typeLabels[subtype] || (self.capitalize(subtype) + ': ' + addonTypes.join('+')),
+                            value: subtype,
+                            sensorType: addonTypes[0],
+                            subtype: subtype,
                         });
                     }
                     self.types = types;
-                    self.type = self.types[0].value;
+                    self._resetEditorValues();
                 });
-
-            // add module actions to fabButton
-            var actions = [{
-                icon: 'plus',
-                callback: self.openAddDialog,
-                tooltip: 'Add sensor'
-            }];
-            $rootScope.$broadcast('enableFab', actions);
         };
 
-        $rootScope.$watchCollection(
+        self.$onDestroy = function() {
+            (self._unsubscribers || []).forEach(function(off) {
+                if (typeof off === 'function') {
+                    off();
+                }
+            });
+            self._unsubscribers = [];
+        };
+
+        self._refreshSensorList = function(devices) {
+            if (!devices) {
+                self.sensors = [];
+                return;
+            }
+
+            self.devices = devices;
+            const sensorDevices = devices.filter((device) => device.module === 'sensors');
+            const sensors = [];
+            for (const device of sensorDevices) {
+                sensors.push({
+                    icon: self.getSensorIcon(device.type),
+                    title: self.getSensorTitle(device),
+                    subtitle: self.getSensorSubtitle(device),
+                    clicks: [
+                        {
+                            icon: 'pencil',
+                            tooltip: 'Edit sensor',
+                            click: self.openUpdateForm,
+                            meta: { device },
+                        },
+                        {
+                            icon: 'delete',
+                            tooltip: 'Delete sensor',
+                            click: self.openDeleteDialog,
+                            style: 'md-accent',
+                            meta: { device },
+                        },
+                    ],
+                });
+            }
+            self.sensors = sensors;
+        };
+
+        self._unsubscribers.push($rootScope.$watchCollection(
             () => cleepService.devices,
             (newDevices) => {
-                if (!newDevices) {
-                    return;
-                }
-
-                const devices = newDevices.filter((device) => device.module === 'sensors');
-
-                const sensors = [];
-                for (const device of devices) {
-                    sensors.push({
-                        icon: self.getSensorIcon(device.type),
-                        title: self.getSensorTitle(device),
-                        subtitle: self.getSensorSubtitle(device),
-                        clicks: [
-                            {
-                                icon: 'pencil',
-                                tooltip: 'Edit sensor',
-                                click: self.openUpdateDialog,
-                                meta: { device },
-                            },
-                            {
-                                icon: 'delete',
-                                tooltip: 'Delete sensor',
-                                click: self.openDeleteDialog,
-                                style: 'md-accent',
-                                meta: { device },
-                            },
-                        ],
-                    });
-                }
-                self.sensors = sensors;
+                self._refreshSensorList(newDevices);
             }
-        );
+        ));
+        self._unsubscribers.push($rootScope.$on('devices.updated', function() {
+            self._refreshSensorList(cleepService.devices);
+        }));
 
         self.getSensorSubtitle = function (sensor) {
             let subtitle = 'Gpios: ' + sensor.gpios.map((gpio) => gpio.gpio).join(',');
 
             switch (sensor.type) {
                 case 'temperature':
-                    subtitle += ' - Offset: ' + (sensor.offsetunit === 'celsius' ? sensor.offset + '°C' : sensor.offset + '°F');
-                    subtitle += ' - Freq: ' + (sensor.interval / 60) + 'mins';
-                    break;
-                case 'humidity':
+                case 'dht22':
+                    subtitle += ' - Offset: ' + sensor.offset + '°C';
                     subtitle += ' - Freq: ' + (sensor.interval / 60) + 'mins';
                     break;
                 case 'motion':
@@ -339,11 +374,11 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $mdDialog, $f
 
             switch (sensor.type) {
                 case 'temperature':
-                    const value = (sensor.offsetunit === 'celsius' ? sensor.celsius : sensor.farenheit) || '-';
-                    title += ' value: ' + (sensor.offsetunit === 'celsius' ? value + '°C' : value + '°F');
+                    title += ' value: ' + (sensor.celsius == null ? '-' : sensor.celsius + '°C');
                     break;
-                case 'humidity':
-                    title += ' value: ' + (sensor.humidity || '-') + '%';
+                case 'dht22':
+                    title += ' value: ' + (sensor.celsius == null ? '-' : sensor.celsius + '°C');
+                    title += ', humidity: ' + (sensor.humidity == null ? '-' : sensor.humidity) + '%';
                     break;
                 case 'motion':
                     title += ' value: ' + (sensor.on ? 'ON' : 'OFF');
@@ -359,17 +394,23 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $mdDialog, $f
         self.getSensorIcon = function (sensorType) {
             switch (sensorType) {
                 case 'motion': return 'motion-sensor';
-                case 'temperature': return 'thermometer';
-                case 'humidity': return 'water-percent';
+                case 'temperature':
+                case 'dht22': return 'thermometer';
                 default: return 'lightbulb-question';
             }
         };
 
-    }];
+        $scope.$watch(
+            function() { return self.typeKey; },
+            function(key, previous) {
+                if (key === previous) {
+                    return;
+                }
+                self.onSensorTypeChanged(key);
+            }
+        );
 
-    var sensorsLink = function(scope, element, attrs, controller) {
-        controller.onInit();
-    };
+    }];
 
     return {
         templateUrl: 'sensors.config.html',
@@ -377,7 +418,5 @@ function($rootScope, toast, cleepService, sensorsService, confirm, $mdDialog, $f
         scope: true,
         controller: sensorsController,
         controllerAs: '$ctrl',
-        link: sensorsLink
     };
 }]);
-

@@ -6,7 +6,8 @@
     },
     "config": {
         "js": ["sensors.config.js", "sensors.components.js"],
-        "html": ["sensors.config.html", "sensor.dialog.html"]
+        "html": ["sensors.config.html"],
+        "css": ["sensors.config.css"]
     },
     "widgets": {
         "temperature": {
@@ -50,16 +51,18 @@
                     "type": "chart",
                     "options": {
                         "type": "line",
-                        "color": "#24A222"
+                        "fields": ["timestamp", "on"],
+                        "color": "#24A222",
+                        "label": "Motion"
                     }
                 }
             ]
         },
-        "humidity": {
+        "dht22": {
             "header": {
-                "icon": "water-percent"
+                "icon": "thermometer"
             },
-            "content": "<span class=\"md-display-1\">{{ device.humidity || '-' }}%</span>",
+            "content": "<div layout=\"column\" layout-align=\"center center\"><span class=\"md-display-1\">{{ device.celsius | hrTemperature: 'celsius' }}</span><span class=\"md-title\">{{ device.humidity == null ? '-' : device.humidity }}%</span></div>",
             "footer": [
                 {
                     "type": "text",
@@ -70,6 +73,17 @@
                 },
                 {
                     "type": "chart",
+                    "tooltip": "Temperature",
+                    "options": {
+                        "type": "line",
+                        "fields": ["timestamp", "celsius"],
+                        "color": "#FF9900",
+                        "label": "Temperature (°C)"
+                    }
+                },
+                {
+                    "type": "chart",
+                    "tooltip": "Humidity",
                     "options": {
                         "type": "line",
                         "fields": ["timestamp", "humidity"],
@@ -81,4 +95,3 @@
         }
     }
 }
-
