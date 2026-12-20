@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from cleep.libs.drivers.driver import Driver
 from cleep.libs.configs.configtxt import ConfigTxt
 from cleep.libs.configs.etcmodules import EtcModules
+from cleep.libs.drivers.driver import Driver
 
 
 class OnewireDriver(Driver):
@@ -23,12 +23,22 @@ class OnewireDriver(Driver):
         self.configtxt = None
         self.etcmodules = None
 
+    def _system_filesystem(self):
+        """
+        Return a filesystem allowed to update boot and module configuration.
+
+        The module-scoped filesystem denies `/boot` and `/etc`. `ConfigTxt`
+        and `EtcModules` need the unrestricted underlying instance.
+        """
+        return getattr(self.cleep_filesystem, "underlying", None) or self.cleep_filesystem
+
     def _on_registered(self):
         """
         Driver registered
         """
-        self.configtxt = ConfigTxt(self.cleep_filesystem)
-        self.etcmodules = EtcModules(self.cleep_filesystem)
+        filesystem = self._system_filesystem()
+        self.configtxt = ConfigTxt(filesystem)
+        self.etcmodules = EtcModules(filesystem)
 
     def _install(self, params=None):
         """
@@ -37,10 +47,7 @@ class OnewireDriver(Driver):
         Args:
             params (any): extra parameters (optionnal)
         """
-        if (
-            not self.etcmodules.enable_module(self.MODULE_ONEWIREGPIO)
-            or not self.configtxt.enable_onewire()
-        ):
+        if not self.etcmodules.enable_module(self.MODULE_ONEWIREGPIO) or not self.configtxt.enable_onewire():
             raise RuntimeError("Unable to install onewire driver")
 
         return True
@@ -52,10 +59,7 @@ class OnewireDriver(Driver):
         Args:
             params (any): extra parameters (optionnal)
         """
-        if (
-            not self.etcmodules.disable_module(self.MODULE_ONEWIREGPIO)
-            or not self.configtxt.disable_onewire()
-        ):
+        if not self.etcmodules.disable_module(self.MODULE_ONEWIREGPIO) or not self.configtxt.disable_onewire():
             raise RuntimeError("Unable to uninstall onewire driver")
 
         return True
@@ -77,4 +81,3 @@ class OnewireDriver(Driver):
             True if reboot is required
         """
         return True
-

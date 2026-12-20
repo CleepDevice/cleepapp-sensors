@@ -149,7 +149,7 @@ class Sensor:
         """
         return self.sensors_fn["get_assigned_gpios"]()
 
-    def update(self, sensor, params):  # pragma: no cover
+    def update(self, sensor, params):
         """
         Returns sensor data to update
         Can perform specific stuff
@@ -175,7 +175,7 @@ class Sensor:
         """
         raise NotImplementedError(f'Function "update" must be implemented in "{self.__class__.__name__}"')
 
-    def add(self, params):  # pragma: no cover
+    def add(self, params):
         """
         Return sensor data to add.
         Can perform specific stuff
@@ -263,7 +263,7 @@ class Sensor:
 
         return self.__tasks[key]
 
-    def _get_task(self, sensor):  # pragma: no cover
+    def _get_task(self, sensor):
         """
         Prepare specific sensor task
 
@@ -275,7 +275,7 @@ class Sensor:
         """
         raise NotImplementedError(f'Function "get_task" must be implemented in "{self.__class__.__name__}"')
 
-    def process_event(self, event, sensor):  # pragma: no cover
+    def process_event(self, event, sensor):
         """
         Process received event. Can be a gpio or driver event
 

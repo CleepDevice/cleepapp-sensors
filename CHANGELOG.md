@@ -42,9 +42,14 @@
 - Explain the two MPU6050 AD0 wirings without showing I2C addresses in the form
 - Add PN5180 NFC readers over SPI, with badge presence, identifier, and a wiring diagram
 - Quote the I2C and SPI driver install titles so selecting a PN5180 no longer raises a JavaScript error
+- Align I2C and SPI driver filenames with the Cleep driver class-name rule
+- Declare the sensors website URL and reference wiring images from the configuration HTML so publication analysis stays clean
+- Expose `get_onewire_devices` on the sensors module so documentation checks can see the command
+- Keep PN5180 GPIO setup on the imported RPi.GPIO instance so code quality checks stay clean
 
 ### Fixed
 
+- Let the onewire driver update `/boot/config.txt` and `/etc/modules` through the unrestricted filesystem, so sensors can start on Cleep 0.2.1
 - Sensor wiring image now follows the selected type after switching to onewire or DHT22
 - Align form row chevrons by removing the extra padding applied to sensors-specific components
 - Align sensors list row icons with the add/edit form rows

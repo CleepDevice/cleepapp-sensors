@@ -87,7 +87,7 @@ class Pn5180Reader:
             except ImportError as error:
                 raise Pn5180Error("SPI support is not installed") from error
             spi = spidev.SpiDev()
-            spi.open(SPI_BUS, SPI_DEVICE)
+            spi.open(SPI_BUS, SPI_DEVICE)  # noqa: unmanaged-fs
             spi.max_speed_hz = SPI_SPEED_HZ
             spi.mode = 0
             if not hasattr(spi, "no_cs"):
@@ -99,16 +99,16 @@ class Pn5180Reader:
     def _get_gpio(self):
         if self._gpio is None:
             try:
-                import RPi.GPIO as gpio_module
+                import RPi.GPIO as gpio_module  # pylint: disable=import-error
             except ImportError as error:
                 raise Pn5180Error("GPIO support is not installed") from error
-            mode = gpio_module.getmode() if hasattr(gpio_module, "getmode") else None
-            if mode is None:
-                gpio_module.setmode(gpio_module.BOARD)
-                gpio_module.setwarnings(False)
-            elif mode != gpio_module.BOARD:
-                raise Pn5180Error("RPi.GPIO must use BOARD numbering")
             self._gpio = gpio_module
+            mode = self._gpio.getmode() if hasattr(self._gpio, "getmode") else None
+            if mode is None:
+                self._gpio.setmode(self._gpio.BOARD)
+                self._gpio.setwarnings(False)
+            elif mode != self._gpio.BOARD:
+                raise Pn5180Error("RPi.GPIO must use BOARD numbering")
         return self._gpio
 
     def _setup_pins(self):

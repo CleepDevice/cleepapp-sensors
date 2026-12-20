@@ -5,7 +5,7 @@ import time
 
 from cleep.exception import CommandError, InvalidParameter
 
-from .i2c_driver import I2cDriver
+from .i2cdriver import I2cDriver
 from .mpu6050_reader import MPU6050_ADDRESSES, Mpu6050Error, Mpu6050Reader
 from .sensor import Sensor
 

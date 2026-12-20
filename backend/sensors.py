@@ -42,7 +42,7 @@ class Sensors(CleepModule):
     MODULE_URLINFO = "https://github.com/CleepDevice/cleepapp-sensors"
     MODULE_URLHELP = "https://github.com/CleepDevice/cleepapp-sensors/wiki"
     MODULE_URLBUGS = "https://github.com/CleepDevice/cleepapp-sensors/issues"
-    MODULE_URLSITE = None
+    MODULE_URLSITE = "https://github.com/CleepDevice/cleepapp-sensors"
 
     MODULE_CONFIG_FILE = "sensors.conf"
     DEFAULT_CONFIG = {}
@@ -112,6 +112,7 @@ class Sensors(CleepModule):
             "has_drivers",
             "send_command",
             "cleep_filesystem",
+            "get_onewire_devices",
         ]
         methods = [
             method_name
@@ -233,6 +234,25 @@ class Sensors(CleepModule):
                 config["drivers"][driver_name] = driver.is_installed()
 
         return config
+
+    def get_onewire_devices(self):
+        """
+        Scan for devices connected on the 1-Wire bus
+
+        Returns:
+            list: list of onewire devices::
+
+                [
+                    {
+                        device (string): onewire device name,
+                        path (string): device onewire path
+                    }
+                ]
+        """
+        addon = self.addons_by_name.get("SensorOnewire")
+        if addon is None:
+            raise CommandError("Onewire sensor support is not available")
+        return addon.get_onewire_devices()
 
     def _get_gpio_uses(self, gpio):
         """

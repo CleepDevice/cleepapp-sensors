@@ -1,44 +1,5 @@
 angular
 .module('Cleep')
-.component('configSensorImg', {
-    template: `
-    <config-basic cl-title="$ctrl.clTitle">
-        <cl-app-img
-            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.ONEWIRE"
-            cl-src="images/ds18b20.png" cl-height="240px"
-        ></cl-app-img>
-        <cl-app-img
-            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.GENERIC"
-            cl-src="images/pir_motion.png" cl-height="240px"
-        ></cl-app-img>
-        <cl-app-img
-            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.DHT22"
-            cl-src="images/dht22.png" cl-height="240px"
-        ></cl-app-img>
-        <cl-app-img
-            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.MAGNETIC"
-            cl-src="images/opening_contact.png" cl-height="240px"
-        ></cl-app-img>
-        <cl-app-img
-            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.MPU6050"
-            cl-src="images/mpu6050.png" cl-height="240px"
-        ></cl-app-img>
-        <cl-app-img
-            ng-if="$ctrl.type && $ctrl.type.subtype === $ctrl.subtypes.PN5180"
-            cl-src="images/pn5180.png" cl-height="300px"
-        ></cl-app-img>
-    </config-basic>
-    `,
-    bindings: {
-        clTitle: '@',
-        type: '<',
-        subtypes: '<',
-        types: '<',
-    },
-});
-
-angular
-.module('Cleep')
 .component('configSensorOnewire', {
     template: `
     <config-basic cl-title="$ctrl.title" ng-if="!$ctrl.hasDriverInstalled">

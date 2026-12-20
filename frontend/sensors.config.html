@@ -19,9 +19,35 @@
     <config-select
         cl-title="Sensor type" cl-options="$ctrl.types" cl-model="$ctrl.typeKey" cl-disabled="$ctrl.updateDevice" cl-change="$ctrl.onSensorTypeChanged(value)"
     ></config-select>
-    <config-sensor-img
-        cl-title="Sensor connection wiring" type="$ctrl.type" types="$ctrl.TYPES" subtypes="$ctrl.SUBTYPES"
-    ></config-sensor-img>
+    <config-basic
+        ng-if="$ctrl.type"
+        cl-title="'Sensor connection wiring'"
+    >
+        <cl-app-img
+            ng-if="$ctrl.type.subtype === $ctrl.SUBTYPES.ONEWIRE"
+            cl-src="images/ds18b20.png" cl-img-src="images/ds18b20.png" cl-height="240px"
+        ></cl-app-img>
+        <cl-app-img
+            ng-if="$ctrl.type.subtype === $ctrl.SUBTYPES.GENERIC"
+            cl-src="images/pir_motion.png" cl-img-src="images/pir_motion.png" cl-height="240px"
+        ></cl-app-img>
+        <cl-app-img
+            ng-if="$ctrl.type.subtype === $ctrl.SUBTYPES.DHT22"
+            cl-src="images/dht22.png" cl-img-src="images/dht22.png" cl-height="240px"
+        ></cl-app-img>
+        <cl-app-img
+            ng-if="$ctrl.type.subtype === $ctrl.SUBTYPES.MAGNETIC"
+            cl-src="images/opening_contact.png" cl-img-src="images/opening_contact.png" cl-height="240px"
+        ></cl-app-img>
+        <cl-app-img
+            ng-if="$ctrl.type.subtype === $ctrl.SUBTYPES.MPU6050"
+            cl-src="images/mpu6050.png" cl-img-src="images/mpu6050.png" cl-height="240px"
+        ></cl-app-img>
+        <cl-app-img
+            ng-if="$ctrl.type.subtype === $ctrl.SUBTYPES.PN5180"
+            cl-src="images/pn5180.png" cl-img-src="images/pn5180.png" cl-height="300px"
+        ></cl-app-img>
+    </config-basic>
     <config-note
         ng-if="$ctrl.type && $ctrl.type.type === $ctrl.TYPES.MOTION"
         cl-type="note"

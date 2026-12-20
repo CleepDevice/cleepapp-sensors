@@ -7,7 +7,7 @@ from cleep.exception import CommandError, InvalidParameter
 
 from .pn5180_reader import Pn5180Error, Pn5180Reader
 from .sensor import Sensor
-from .spi_driver import SpiDriver
+from .spidriver import SpiDriver
 
 
 class SensorNfcPn5180(Sensor):
